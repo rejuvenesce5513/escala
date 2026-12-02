@@ -150,6 +150,7 @@ table.mes{min-width:0;border-collapse:separate;border-spacing:0}
 table.mes th.md,table.mes td.md{min-width:46px;font-size:.68rem;padding:4px 2px;line-height:1.25;border-left:1px solid var(--line)}
 /* Cabeçalho da escala mensal fixo: a tabela rola dentro da própria caixa */
 .mesbox{overflow:auto;max-height:70vh}
+body.vmensal header.top{position:static}
 table.mes thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:inset 0 -1px 0 var(--line)}
 table.mes thead th.fds{background:var(--surface-2)}
 table.mes thead th.fer{background:var(--bad-soft)}
@@ -1371,8 +1372,9 @@ function viewMensal(){
   <label class="chk" style="margin:0"><input type="checkbox" id="mRod"${params.rodizio?' checked':''}> Rodízio semanal das folgas automáticas</label>
   <label class="lbl" style="width:auto" for="mVig">Início da escala</label><select id="mVig"${ROLE==='admin'?'':' disabled title="Só administradores alteram"'}><option value="15"${params.vigencia!=='14'?' selected':''}>Terça 15/12/2026</option><option value="14"${params.vigencia==='14'?' selected':''}>Segunda 14/12/2026 (início da semana)</option></select></div>
   ${exportHTML()}
+  <details class="params" style="margin:0 0 10px"><summary>Legenda e regras da escala</summary><p class="note">D = folga (descanso) · <b style="color:var(--bad)">F = feriado</b> (dia em vermelho) · sábado começa sempre às 08:00. Se o feriado cai no sábado, quem faz meio sábado não compensa as horas naquela semana. Toque em um dia de um colaborador para trocar o dia de folga naquela semana (domingo a sábado) ou fixar a folga. Também dá para trocar com um colega do mesmo setor e horário que folga naquele dia: os dois trocam as folgas e a cobertura do setor não muda. Sábado trabalhado é sempre das 08h às 12h; as horas restantes da semana são divididas igualmente nos dias úteis. Trocas manuais aparecem com contorno amarelo; dias com sugestão de folga aguardando aprovação aparecem hachurados em azul. Com o rodízio ligado, as folgas automáticas de cada equipe giram uma posição por semana: cada pessoa passa pelos dias de folga da equipe, e a cobertura diária continua a mesma. Folgas fixas e quem marcou "trabalha no sábado" não giram. ${fer.length?'Feriados no mês: '+fer.join(', ')+'. Feriados não são trabalhados.':''} Antes de ${vigTxt()} a escala nova não vale.</p></details>
   ${L.length?`<div class="scroll mesbox"><table class="mes"><thead>${head}</thead><tbody>${body}</tbody></table></div>`:'<p class="empty">Nenhum colaborador lançado.</p>'}
-  <p class="note">D = folga (descanso) · <b style="color:var(--bad)">F = feriado</b> (dia em vermelho) · sábado começa sempre às 08:00. Se o feriado cai no sábado, quem faz meio sábado não compensa as horas naquela semana. Toque em um dia de um colaborador para trocar o dia de folga naquela semana (domingo a sábado) ou fixar a folga. Também dá para trocar com um colega do mesmo setor e horário que folga naquele dia: os dois trocam as folgas e a cobertura do setor não muda. Sábado trabalhado é sempre das 08h às 12h; as horas restantes da semana são divididas igualmente nos dias úteis. Trocas manuais aparecem com contorno amarelo; dias com sugestão de folga aguardando aprovação aparecem hachurados em azul. Com o rodízio ligado, as folgas automáticas de cada equipe giram uma posição por semana: cada pessoa passa pelos dias de folga da equipe, e a cobertura diária continua a mesma. Folgas fixas e quem marcou "trabalha no sábado" não giram. ${fer.length?'Feriados no mês: '+fer.join(', ')+'. Feriados não são trabalhados.':''} Antes de ${vigTxt()} a escala nova não vale.</p>`;
+  `;
 }
 function textoMes(lista){
   const L=ordenar(lista); const {dias,cel}=montarMes(L); const val=dias.filter(d=>d.t>=VIG);
@@ -1564,7 +1566,13 @@ $('painel').addEventListener('click',e=>{
   if(x.dataset.exp==='xlsx') baixarXlsx(L); else abrirTexto(L);
 });
 // Altura da caixa da escala mensal: ocupa o espaço visível abaixo do cabeçalho do sistema, para o cabeçalho de dias ficar fixo ao rolar.
-function ajustarMesbox(){const mb=document.querySelector('.mesbox'); if(!mb) return; const h=document.querySelector('header.top').offsetHeight; mb.style.maxHeight=Math.max(320,window.innerHeight-h-24)+'px'}
+function ajustarMesbox(){
+  // Na aba Mensal o topo do sistema não fica preso: a caixa da escala ocupa a altura da tela e o cabeçalho de dias fica fixo dentro dela.
+  document.body.classList.toggle('vmensal',st.view==='mensal');
+  const mb=document.querySelector('.mesbox'); if(!mb) return;
+  mb.style.maxHeight='none'; const abaixo=document.documentElement.scrollHeight-(mb.getBoundingClientRect().bottom+window.scrollY);
+  mb.style.maxHeight=Math.max(320,window.innerHeight-Math.max(0,abaixo)-12)+'px';
+}
 window.addEventListener('resize',ajustarMesbox);
 function render(){
   EF=resolver(colabs).filter(c=>podeVerSetor(c.setor));
