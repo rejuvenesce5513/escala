@@ -503,8 +503,8 @@ function jornada(c){
     if(d===6||d===c.folga) return {trab:false};
     const min=d===5&&meio?sabMin:utilMin;
     const inter=min>360?params.intervalo:0;
-    // Dia com compensação (mais de 8h) termina sempre às 18:30: a entrada é antecipada ou adiada para isso.
-    const i0=d===5?toMin(SAB_INI):min>480.5?toMin(FIM_COMP)-min-inter:ini;
+    // Dia com compensação (mais de 8h): mantém a entrada da pessoa (06:40, 07:00, 08:00, 08:30…); só quem terminaria depois das 18:30 tem a entrada antecipada para sair às 18:30.
+    const i0=d===5?toMin(SAB_INI):min>480.5?Math.min(ini,toMin(FIM_COMP)-min-inter):ini;
     return {trab:true,min,compMin:Math.max(0,min-480),sab:d===5,ini:i0,fim:i0+min+inter,inter};
   });
   const total=dias.reduce((a,x)=>a+(x.trab?x.min:0),0);
@@ -561,8 +561,8 @@ function cobertura(lista,extra){
 // ---------- armazenamento ----------
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
-const APP_VER='2026-12-03.ciencia';
-const NOVIDADES=['Colaborador vê a escala do mês atual e dos 2 próximos. Para ver um mês futuro, confirma a ciência de que a escala final é divulgada no último dia útil anterior; a ciência fica no histórico.','Liderança passa a ver a aba Histórico, com os registros dos setores que lidera.','Semanas de 21 a 26/12 e de 28/12 a 02/01 travadas: sem folga individual nem rodízio, todos trabalham nos dias abertos (8h por dia). O administrador pode travar outras semanas curtas (até 4 dias abertos) em Dias sem expediente.','Ordem dos setores: arraste os setores na aba Setores (ou a linha do setor na aba Mensal). A ordem vale em todo o sistema.','Aba Colaboradores: ordenar por setor (nomes de A a Z dentro de cada setor) ou só por nome.','Dias sem expediente: o administrador pode fechar a clínica para todos em um dia, na aba Mensal. Já estão fechados 24/12, 26/12, 31/12 e 02/01.','Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
+const APP_VER='2026-12-03.entrada';
+const NOVIDADES=['Semana com sábado trabalhado: cada um mantém o seu horário de entrada (06:40, 07:00, 08:00, 08:30) e faz 9h nos dias úteis. Só quem terminaria depois das 18:30 entra às 08:30.','Colaborador vê a escala do mês atual e dos 2 próximos. Para ver um mês futuro, confirma a ciência de que a escala final é divulgada no último dia útil anterior; a ciência fica no histórico.','Liderança passa a ver a aba Histórico, com os registros dos setores que lidera.','Semanas de 21 a 26/12 e de 28/12 a 02/01 travadas: sem folga individual nem rodízio, todos trabalham nos dias abertos (8h por dia). O administrador pode travar outras semanas curtas (até 4 dias abertos) em Dias sem expediente.','Ordem dos setores: arraste os setores na aba Setores (ou a linha do setor na aba Mensal). A ordem vale em todo o sistema.','Aba Colaboradores: ordenar por setor (nomes de A a Z dentro de cada setor) ou só por nome.','Dias sem expediente: o administrador pode fechar a clínica para todos em um dia, na aba Mensal. Já estão fechados 24/12, 26/12, 31/12 e 02/01.','Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
 let USER=null, ME=null, RO=false, HIST=null, HIST_LOADING=false, NOMES={}, marcadorOk=false, carregado=false;
@@ -1490,7 +1490,7 @@ function viewMensal(){
     <section><h4>Jornada</h4><ul>
       <li>40h semanais para todos. Domingo é folga de todos.</li>
       <li>Sábado trabalhado: <b>08:00 às 12:00</b>.</li>
-      <li>Semana com sábado trabalhado: dias úteis das <b>08:30 às 18:30</b> (9h + 1h de intervalo).</li>
+      <li>Semana com sábado trabalhado: 9h nos dias úteis (+1h de intervalo), a partir do horário de entrada da pessoa; ninguém passa das <b>18:30</b> (quem entraria depois das 08:30 entra às 08:30).</li>
       <li>Semana sem sábado: 8h por dia, a partir do horário de entrada da pessoa.</li>
       <li>Sábado feriado ou fechado: sem compensação nos dias úteis daquela semana.</li></ul></section>
     <section><h4>Trocas de folga</h4><ul>
