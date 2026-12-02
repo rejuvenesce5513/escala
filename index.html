@@ -527,8 +527,8 @@ function cobertura(lista,extra){
 // ---------- armazenamento ----------
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
-const APP_VER='2026-12-02.trocas';
-const NOVIDADES=['Início da escala configurável: terça 15/12/2026 ou segunda 14/12/2026 (início da semana), na aba Mensal.','Troca de folga só com colega do mesmo setor e do mesmo horário, dentro da mesma semana: os dois trocam as folgas e a cobertura do setor não muda.','Equipes que trabalham no sábado passam a ter meio sábado (08h às 12h) como padrão; as horas restantes são divididas igualmente nos dias úteis.','Perfis de acesso: Administrador vê e edita todos os setores; Liderança vê e edita só os setores que lidera; os demais usuários veem os próprios dados e a escala mensal da equipe.','Usuários podem sugerir outro dia de folga tocando no dia na aba Mensal. A troca só vale depois que a liderança do setor aprovar na aba Solicitações.','Correção: ao fechar o sábado de um setor, todos do setor passam a trabalhar de segunda a sexta (8h24 por dia), sem rodízio. Ao reabrir, as folgas e o rodízio anteriores voltam.','Só continua escalado no sábado quem estiver marcado como "Trabalha no sábado: Sim"; essas pessoas aparecem com o alerta "Setor não abre sábado".'];
+const APP_VER='2026-12-02.aceite';
+const NOVIDADES=['Troca de folga pedida pelo colaborador agora precisa do aceite do colega antes de ir para a liderança. Os pedidos para você aceitar aparecem na aba Solicitações.','Início da escala configurável: terça 15/12/2026 ou segunda 14/12/2026 (início da semana), na aba Mensal.','Troca de folga só com colega do mesmo setor e do mesmo horário, dentro da mesma semana: os dois trocam as folgas e a cobertura do setor não muda.','Equipes que trabalham no sábado passam a ter meio sábado (08h às 12h) como padrão; as horas restantes são divididas igualmente nos dias úteis.','Perfis de acesso: Administrador vê e edita todos os setores; Liderança vê e edita só os setores que lidera; os demais usuários veem os próprios dados e a escala mensal da equipe.','Usuários podem sugerir outro dia de folga tocando no dia na aba Mensal. A troca só vale depois que a liderança do setor aprovar na aba Solicitações.','Correção: ao fechar o sábado de um setor, todos do setor passam a trabalhar de segunda a sexta (8h24 por dia), sem rodízio. Ao reabrir, as folgas e o rodízio anteriores voltam.','Só continua escalado no sábado quem estiver marcado como "Trabalha no sábado: Sim"; essas pessoas aparecem com o alerta "Setor não abre sábado".'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
 let USER=null, ME=null, RO=false, HIST=null, HIST_LOADING=false, NOMES={}, marcadorOk=false, carregado=false;
@@ -789,7 +789,7 @@ async function useGraph(){
     RO=!PODE_EDITAR; PODE_EDITAR_PLANILHA=PODE_EDITAR;
     $('plAbrir').href=ITEM.webUrl; $('plAbrir').hidden=false; $('plAtual').hidden=false;
     $('plAtual').onclick=async()=>{try{const m=await gItem(); if(m.mod===ITEM.mod&&!SUJO.size){toast('Nenhuma alteração desde a última leitura.');return} ITEM.mod=m.mod;ITEM.quem=m.quem; SUJO.clear(); await gLer(true); plInfo()}catch(e){toast(e.message)}};
-    await gLer(false); plInfo(); posCarga(); carregarSol().then(()=>render());
+    await gLer(false); plInfo(); posCarga(); carregarSol().then(()=>{render(); const a=aguardandoMeuAceite(); if(a.length) aviso('Pedido de troca de folga para você',a.map(s=>`${s.colab} quer trocar: você folga ${DIAS_L[s.atual]||'?'} e ${s.colab} folga ${DIAS_L[s.dia]} ${f2d(diaSol(s))}. Responda na aba Solicitações.`))});
     setInterval(async()=>{ if(GRAVANDO||SUJO.size||editando()) return; try{const antes=JSON.stringify(SOL); await carregarSol(); if(JSON.stringify(SOL)!==antes&&!editando()) render()}catch(e){} try{const m=await gItem(); if(m.mod!==ITEM.mod){ITEM.mod=m.mod;ITEM.quem=m.quem; await gLer(!souEu(m.quem)); plInfo()}}catch(e){} },VERIFICAR_SEG*1000);
   }catch(e){
     const msg=e.status===404||e.status===400?'Planilha não encontrada no endereço configurado.':(e.status===403||e.status===401)?'Sua conta não tem permissão para abrir a planilha. Peça acesso a quem cuida da escala.':e.message;
@@ -1608,7 +1608,7 @@ function aplicarPerfilUI(){
   const ok=VIEWS[ROLE].filter(v=>gr||(v!=='solic'&&v!=='perfis'));
   if(!ok.includes(st.view)) st.view=ROLE==='user'?'mensal':'geral';
   document.querySelectorAll('.seg button').forEach(b=>{b.hidden=!ok.includes(b.dataset.view)});
-  const n=gr?pendGerir().length:0;
+  const n=gr?pendGerir().length+aguardandoMeuAceite().length:0;
   document.querySelector('.seg button[data-view="solic"]').textContent='Solicitações'+(n?` (${n})`:'');
   if(ROLE==='user'){const me=MEU_ID&&colabs.find(c=>c.id===MEU_ID); st.setor=me?me.setor:''}
   $('fSetor').hidden=ROLE==='user'; $('fColab').hidden=ROLE==='user';
@@ -1696,14 +1696,14 @@ $('painel').addEventListener('click',async e=>{
 
 // ---------- solicitações de folga ----------
 let ITEM_SOL=null;
-const SOL_ABA='Solicitacoes', SOL_ST={pendente:'Pendente',aprovada:'Aprovada',recusada:'Recusada',cancelada:'Cancelada'}, SOL_D=['seg','ter','qua','qui','sex','sab'];
+const SOL_ABA='Solicitacoes', SOL_ST={aguardando:'Aguardando colega',pendente:'Pendente',aprovada:'Aprovada',recusada:'Recusada',cancelada:'Cancelada'}, SOL_D=['seg','ter','qua','qui','sex','sab'];
 async function solWb(){
   if(!CFG.solicitacoes) return wbp();
   if(!ITEM_SOL){const it=await g('GET','/shares/'+shareId(CFG.solicitacoes)+'/driveItem?$select=id,parentReference'); ITEM_SOL={driveId:it.parentReference.driveId,id:it.id}}
   return `/drives/${ITEM_SOL.driveId}/items/${ITEM_SOL.id}/workbook`;
 }
 async function solRng(a){return `${await solWb()}/worksheets('${SOL_ABA}')/range(address='${a}')`}
-async function solVal(){try{return (await g('GET',(await solRng('A1:O1000'))+'?$select=values')).values}catch(e){if(e.status===404) return null; throw e}}
+async function solVal(){try{return (await g('GET',(await solRng('A1:P1000'))+'?$select=values')).values}catch(e){if(e.status===404) return null; throw e}}
 async function solPatch(a,values){await g('PATCH',await solRng(a),{values})}
 async function solTocou(){if(!CFG.solicitacoes){try{const it=await gItem(); ITEM.mod=it.mod; ITEM.quem=it.quem}catch(_){}}}
 async function carregarSol(){
@@ -1714,7 +1714,7 @@ async function carregarSol(){
       const t=gData(r[6]);
       return {row:i+2,id,ts:Number(id.replace(/^s/,'').split('-')[0])||0,solicitante:normEmail(r[2]),colab:String(r[3]||''),setor:String(r[4]||''),
         tipo:norm(r[5]).startsWith('folgafixa')?'fixa':'semana',w:isNaN(t)?NaN:Math.round((t-REF0)/(7*864e5)),dia:SOL_D.indexOf(norm(r[7])),atual:SOL_D.indexOf(norm(r[8])),
-        obs:String(r[9]||''),status:norm(r[10])||'pendente',decPor:String(r[11]||''),decEm:String(r[12]||''),motivo:String(r[13]||''),par:String(r[14]||'').trim()};
+        obs:String(r[9]||''),status:norm(r[10]).startsWith('aguardando')?'aguardando':(norm(r[10])||'pendente'),decPor:String(r[11]||''),decEm:String(r[12]||''),motivo:String(r[13]||''),par:String(r[14]||'').trim(),aceite:String(r[15]||'').trim()};
     }).filter(s=>s&&s.dia>=0&&(s.tipo==='fixa'||!isNaN(s.w)));
   }catch(e){SOL=SOL||[]}
 }
@@ -1722,27 +1722,27 @@ async function solProxLinha(){
   const v=await solVal();
   if(v===null){
     await g('POST',`${await solWb()}/worksheets/add`,{name:SOL_ABA});
-    await solPatch('A1:O1',[['ID','Criada em','Solicitante','Colaborador','Setor','Tipo','Semana (segunda)','Dia pedido','Folga atual','Observação','Status','Decidido por','Decidido em','Motivo','Troca com']]);
+    await solPatch('A1:P1',[['ID','Criada em','Solicitante','Colaborador','Setor','Tipo','Semana (segunda)','Dia pedido','Folga atual','Observação','Status','Decidido por','Decidido em','Motivo','Troca com','Aceite do colega']]);
     return 2;
   }
-  if(!String((v[0]||[])[14]||'').trim()) await solPatch('O1',[['Troca com']]);
+  if(!String((v[0]||[])[15]||'').trim()) await solPatch('O1:P1',[['Troca com','Aceite do colega']]);
   let n=v.length; while(n>1&&!String(v[n-1][0]||'').trim()) n--;
   if(n>=1000) throw new Error('A aba Solicitacoes chegou ao limite de 999 pedidos. Arquive os antigos.');
   return n+1;
 }
 async function novaSol(s){
-  const linha=()=>[s.id,fmtData(s.ts),s.solicitante,s.colab,s.setor,s.tipo==='fixa'?'Folga fixa':'Só na semana',gSerial(REF0+s.w*7*864e5),DIAS[s.dia],DIAS[s.atual]||'',s.obs,'Pendente','','','',s.par||''];
+  const linha=()=>[s.id,fmtData(s.ts),s.solicitante,s.colab,s.setor,s.tipo==='fixa'?'Folga fixa':'Só na semana',gSerial(REF0+s.w*7*864e5),DIAS[s.dia],DIAS[s.atual]||'',s.obs,s.par?'Aguardando colega':'Pendente','','','',s.par||'',''];
   for(let k=0;k<3;k++){
-    const n=await solProxLinha(); await solPatch(`A${n}:O${n}`,[linha()]);
+    const n=await solProxLinha(); await solPatch(`A${n}:P${n}`,[linha()]);
     const ck=await g('GET',(await solRng(`A${n}:A${n}`))+'?$select=values');
     if(String(ck.values[0][0])===s.id){s.row=n; (SOL=SOL||[]).push(s); await solTocou(); return}
   }
   throw new Error('Outra pessoa enviou um pedido ao mesmo tempo. Tente de novo.');
 }
-async function atualizarSol(s,status,motivo){
+async function atualizarSol(s,status,motivo,de){
   await carregarSol(); const cur=(SOL||[]).find(x=>x.id===s.id);
   if(!cur) throw new Error('Solicitação não encontrada.');
-  if(cur.status!=='pendente') throw new Error('Esta solicitação já está '+(SOL_ST[cur.status]||cur.status).toLowerCase()+'.');
+  if(!(de||['pendente']).includes(cur.status)) throw new Error('Esta solicitação já está '+(SOL_ST[cur.status]||cur.status).toLowerCase()+'.');
   const quando=fmtData(Date.now());
   await solPatch(`K${cur.row}:N${cur.row}`,[[SOL_ST[status],quemSou(),quando,motivo||'']]);
   Object.assign(cur,{status,decPor:quemSou(),decEm:quando,motivo:motivo||''}); await solTocou(); return cur;
@@ -1754,9 +1754,10 @@ const colabDeSol=s=>colabs.find(c=>norm(c.nome)===norm(s.colab))||null;
 const setorDeSol=s=>{const c=colabDeSol(s);return c?c.setor:SETOR_IDX[norm(s.setor)]||''};
 const minhaSol=s=>emailsConta().includes(s.solicitante);
 function pendGerir(){return ROLE==='user'||!SOL?[]:SOL.filter(s=>s.status==='pendente'&&podeVerSetor(setorDeSol(s)))}
+function aguardGerir(){return ROLE==='user'||!SOL?[]:SOL.filter(s=>s.status==='aguardando'&&podeVerSetor(setorDeSol(s)))}
 function pendMes(){
   const m=new Set(); if(!SOL) return m;
-  SOL.forEach(s=>{if(s.status!=='pendente'||s.tipo!=='semana') return; if(ROLE==='user'?!minhaSol(s):!podeVerSetor(setorDeSol(s))) return; m.add(norm(s.colab)+'|'+diaSol(s))});
+  SOL.forEach(s=>{if((s.status!=='pendente'&&s.status!=='aguardando')||s.tipo!=='semana') return; if(ROLE==='user'?!(minhaSol(s)||paraMim(s)):!podeVerSetor(setorDeSol(s))) return; m.add(norm(s.colab)+'|'+diaSol(s))});
   return m;
 }
 function impactoSol(s){
@@ -1771,7 +1772,7 @@ function impactoSol(s){
   else p=team.filter(x=>x.id!==c.id&&x.folga!==s.dia).length;
   return `<span class="tag ${p<min?'bad':'ok'}">${DIAS_L[s.dia]}: ficam ${p} de ${n} (mínimo ${min})</span>`;
 }
-const stTag=s=>`<span class="tag ${s.status==='aprovada'?'ok':s.status==='recusada'?'bad':s.status==='pendente'?'warn':''}">${SOL_ST[s.status]||esc(s.status)}</span>`;
+const stTag=s=>`<span class="tag ${s.status==='aprovada'?'ok':s.status==='recusada'?'bad':s.status==='pendente'||s.status==='aguardando'?'warn':''}">${s.status==='pendente'?'Aguardando liderança':SOL_ST[s.status]||esc(s.status)}</span>`+(s.aceite?`<br><span class="sm">${esc(s.aceite)}</span>`:'');
 function viewSolic(){
   if(!store||store.kind!=='graph') return '<h2>Solicitações de folga</h2><p class="empty">Disponível somente com a planilha conectada.</p>';
   if(SOL===null){carregarSol().then(()=>{if(st.view==='solic')render()}); return '<h2>Solicitações de folga</h2><p class="empty">Carregando…</p>'}
@@ -1780,23 +1781,41 @@ function viewSolic(){
   const mot=s=>s.motivo?`<br><span class="sm">Motivo: ${esc(s.motivo)}</span>`:'';
   const obs=s=>s.obs?`<br><span class="sm">“${esc(s.obs)}”</span>`:'';
   let h=`<h2>Solicitações de folga</h2><div class="bulk"><span class="lbl" style="width:auto">${ROLE==='user'?'Para pedir outro dia de folga, toque no dia na sua linha da aba Mensal.':'Aprovar aplica a troca na escala na hora. Recusar mantém a escala como está.'}</span><button class="btn ghost small" data-sreload>Atualizar</button></div>`;
+  const A=ord(aguardandoMeuAceite()).reverse();
+  if(A.length||ROLE==='user') h+=`<h3>Pedidos de troca para você aceitar (${A.length})</h3>`+(A.length?`<div class="scroll"><table class="tsol"><thead><tr><th>Pedido em</th><th>Quem pede</th><th>Troca proposta</th><th></th></tr></thead><tbody>${A.map(s=>`<tr><td style="white-space:nowrap">${esc(s.ts?fmtData(s.ts):'')}</td><td><b>${esc(s.colab)}</b></td><td>Semana de ${f2d(REF0+s.w*7*864e5)}: você passa a folgar <b>${DIAS_L[s.atual]||'?'} ${s.atual>=0?f2d(REF0+(s.w*7+s.atual)*864e5):''}</b> e ${esc(nomeCurto(s.colab))} folga ${DIAS_L[s.dia]} ${f2d(diaSol(s))}${obs(s)}</td><td><div class="row" style="flex-wrap:nowrap"><button class="btn small" data-sace="ok" data-sid="${esc(s.id)}">Aceitar</button><button class="btn ghost small" data-sace="no" data-sid="${esc(s.id)}">Recusar</button></div></td></tr>`).join('')}</tbody></table></div><p class="note">Depois do seu aceite, o pedido vai para a liderança aprovar. A troca só vale após a aprovação.</p>`:'<p class="empty">Nenhum pedido de troca aguardando o seu aceite.</p>');
   if(ROLE!=='user'){
+    const W=ord(aguardGerir()).reverse();
+    if(W.length) h+=`<h3>Aguardando aceite do colega (${W.length})</h3><div class="scroll"><table class="tsol"><thead><tr><th>Pedido em</th><th>Colaborador</th><th>Pedido</th><th></th></tr></thead><tbody>${W.map(s=>`<tr><td style="white-space:nowrap">${esc(s.ts?fmtData(s.ts):'')}</td><td><b>${esc(s.colab)}</b></td><td>${esc(descSol(s))}${obs(s)}<br><span class="sm">Falta ${esc(s.par)} aceitar.</span></td><td><button class="btn ghost small" data-sdec="re" data-sid="${esc(s.id)}">Recusar</button></td></tr>`).join('')}</tbody></table></div>`;
     const P=ord(pendGerir()).reverse();
     h+=`<h3>Aguardando aprovação (${P.length})</h3>`+(P.length?`<div class="scroll"><table class="tsol"><thead><tr><th>Pedido em</th><th>Colaborador</th><th>Pedido</th><th>Cobertura com a troca</th><th>Pedido por</th><th></th></tr></thead><tbody>${P.map(s=>`<tr><td style="white-space:nowrap">${esc(s.ts?fmtData(s.ts):'')}</td><td><b>${esc(s.colab)}</b><br><span class="sm">${esc(nomeSetor(setorDeSol(s))||s.setor)}</span></td><td>${esc(descSol(s))}${obs(s)}</td><td>${impactoSol(s)}</td><td class="sm">${esc(s.solicitante)}</td><td><div class="row" style="flex-wrap:nowrap"><button class="btn small" data-sdec="ap" data-sid="${esc(s.id)}">Aprovar</button><button class="btn ghost small" data-sdec="re" data-sid="${esc(s.id)}">Recusar</button></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Nenhuma sugestão pendente nos seus setores.</p>');
   }
   const M=ord(SOL.filter(minhaSol));
-  if(ROLE==='user'||M.length) h+=`<h3>Minhas solicitações</h3>`+(M.length?`<div class="scroll"><table class="tsol"><thead><tr><th>Pedido em</th><th>Pedido</th><th>Situação</th><th></th></tr></thead><tbody>${M.map(s=>`<tr><td style="white-space:nowrap">${esc(s.ts?fmtData(s.ts):'')}</td><td>${esc(descSol(s))}${obs(s)}</td><td>${stTag(s)}${dec(s)}${mot(s)}</td><td>${s.status==='pendente'?`<button class="btn ghost small" data-scan="${esc(s.id)}">Cancelar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Você ainda não enviou sugestões.</p>');
+  if(ROLE==='user'||M.length) h+=`<h3>Minhas solicitações</h3>`+(M.length?`<div class="scroll"><table class="tsol"><thead><tr><th>Pedido em</th><th>Pedido</th><th>Situação</th><th></th></tr></thead><tbody>${M.map(s=>`<tr><td style="white-space:nowrap">${esc(s.ts?fmtData(s.ts):'')}</td><td>${esc(descSol(s))}${obs(s)}</td><td>${stTag(s)}${dec(s)}${mot(s)}</td><td>${s.status==='pendente'||s.status==='aguardando'?`<button class="btn ghost small" data-scan="${esc(s.id)}">Cancelar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Você ainda não enviou sugestões.</p>');
   if(ROLE!=='user'){
-    const H=ord(SOL.filter(s=>s.status!=='pendente'&&podeVerSetor(setorDeSol(s)))).slice(0,200);
+    const H=ord(SOL.filter(s=>s.status!=='pendente'&&s.status!=='aguardando'&&podeVerSetor(setorDeSol(s)))).slice(0,200);
     h+=`<h3>Decididas</h3>`+(H.length?`<div class="scroll"><table class="tsol"><thead><tr><th>Pedido em</th><th>Colaborador</th><th>Pedido</th><th>Situação</th></tr></thead><tbody>${H.map(s=>`<tr><td style="white-space:nowrap">${esc(s.ts?fmtData(s.ts):'')}</td><td>${esc(s.colab)}</td><td>${esc(descSol(s))}${obs(s)}</td><td>${stTag(s)}${dec(s)}${mot(s)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Nenhuma decisão registrada.</p>');
   }
   return h;
+}
+// Aceite do colega: o pedido só chega à liderança depois que o colega da troca aceita.
+const meuNome=()=>{const me=MEU_ID&&colabs.find(c=>c.id===MEU_ID);return me?me.nome:''};
+const paraMim=s=>!!s.par&&!!meuNome()&&norm(s.par)===norm(meuNome());
+function aguardandoMeuAceite(){return (SOL||[]).filter(s=>s.status==='aguardando'&&paraMim(s))}
+async function aceitarSol(s){
+  const c=EF.find(x=>norm(x.nome)===norm(s.colab)); if(!c) throw new Error(`${s.colab} não está mais na escala.`);
+  const r=parceirosTroca(c,s.w,s.dia); if(!r.lista.some(x=>x.id===MEU_ID)) throw new Error(`A troca não é mais possível: ${r.motivo||'a sua folga ou o seu horário mudou nesta semana.'}`);
+  await carregarSol(); const cur=(SOL||[]).find(x=>x.id===s.id);
+  if(!cur||cur.status!=='aguardando') throw new Error('Este pedido não está mais aguardando o seu aceite.');
+  const txt=`Aceito por ${quemSou()} em ${fmtData(Date.now())}`;
+  await solPatch(`K${cur.row}`,[['Pendente']]); await solPatch(`P${cur.row}`,[[txt]]);
+  Object.assign(cur,{status:'pendente',aceite:txt}); await solTocou();
 }
 async function aprovarSol(s){
   const c=colabDeSol(s); if(!c) throw new Error(`${s.colab} não está mais na escala.`);
   if(!podeEditarSetor(c.setor)) throw new Error('Você não pode editar o setor deste colaborador.');
   if(s.tipo==='semana'){
     if(!s.par) throw new Error('Pedido sem colega de troca. Recuse e peça para refazer escolhendo um colega do mesmo setor e horário.');
+    if(!s.aceite) throw new Error(`${s.par} ainda não aceitou a troca.`);
     const ce=EF.find(x=>x.id===c.id), r=parceirosTroca(ce,s.w,s.dia), p=r.lista.find(x=>norm(x.nome)===norm(s.par));
     if(!p) throw new Error(`A troca com ${s.par} não é mais possível: ${r.motivo||`${s.par} não folga ${DIAS_L[s.dia]} nesta semana ou mudou de horário.`} Recuse o pedido.`);
     await atualizarSol(s,'aprovada','');
@@ -1816,24 +1835,30 @@ $('painel').addEventListener('click',async e=>{
     if(b.dataset.sdec==='ap'){ if(!confirm(`Aprovar para ${s.colab}: ${descSol(s)}?`)) return;
       b.disabled=true; try{await aprovarSol(s); toast('Aprovada. A escala foi atualizada.')}catch(err){toast(err.message)} render(); return }
     const motivo=prompt(`Recusar o pedido de ${s.colab}. Motivo (aparece para o colaborador):`,''); if(motivo===null) return;
-    b.disabled=true; try{await atualizarSol(s,'recusada',motivo.trim().slice(0,300)); registrar('Folga recusada',`${s.colab}: ${descSol(s)}${motivo.trim()?' · motivo: '+motivo.trim():''}`); toast('Pedido recusado.')}catch(err){toast(err.message)} render(); return}
+    b.disabled=true; try{await atualizarSol(s,'recusada',motivo.trim().slice(0,300),['pendente','aguardando']); registrar('Folga recusada',`${s.colab}: ${descSol(s)}${motivo.trim()?' · motivo: '+motivo.trim():''}`); toast('Pedido recusado.')}catch(err){toast(err.message)} render(); return}
+  const ac=e.target.closest('button[data-sace]');
+  if(ac){const s=(SOL||[]).find(x=>x.id===ac.dataset.sid); if(!s||!paraMim(s)) return;
+    if(ac.dataset.sace==='ok'){ if(!confirm(`Aceitar a troca com ${s.colab}? Você passa a folgar ${DIAS_L[s.atual]||'?'} e ${s.colab} folga ${DIAS_L[s.dia]} ${f2d(diaSol(s))}, só nesta semana. Depois vai para a liderança aprovar.`)) return;
+      ac.disabled=true; try{await aceitarSol(s); toast('Troca aceita. Agora aguarda a liderança.')}catch(err){toast(err.message)} render(); return }
+    const m=prompt(`Recusar a troca pedida por ${s.colab}. Motivo (opcional):`,''); if(m===null) return;
+    ac.disabled=true; try{await atualizarSol(s,'recusada',('Recusada pelo colega'+(m.trim()?': '+m.trim():'')).slice(0,300),['aguardando']); toast('Troca recusada.')}catch(err){toast(err.message)} render(); return}
   const cn=e.target.closest('button[data-scan]');
   if(cn){const s=(SOL||[]).find(x=>x.id===cn.dataset.scan); if(!s||!minhaSol(s)) return; if(!confirm('Cancelar esta sugestão de folga?')) return;
-    cn.disabled=true; try{await atualizarSol(s,'cancelada',''); toast('Sugestão cancelada.')}catch(err){toast(err.message)} render(); return}
+    cn.disabled=true; try{await atualizarSol(s,'cancelada','',['pendente','aguardando']); toast('Sugestão cancelada.')}catch(err){toast(err.message)} render(); return}
   const cel=e.target.closest('td[data-r]'); if(cel) abrirPedido(cel.dataset.r,Number(cel.dataset.t));
 });
 let rqCtx=null;
 function abrirPedido(id,t){
   const c=EF.find(x=>x.id===id); if(!c||id!==MEU_ID) return;
   const dt=new Date(t), dow=(dt.getUTCDay()+6)%7, w=semanaIdx(t), r=parceirosTroca(c,w,dow);
-  const pend=(SOL||[]).find(s=>s.status==='pendente'&&minhaSol(s)&&norm(s.colab)===norm(c.nome)&&(s.tipo==='fixa'||s.w===w));
+  const pend=(SOL||[]).find(s=>(s.status==='pendente'||s.status==='aguardando')&&minhaSol(s)&&norm(s.colab)===norm(c.nome)&&(s.tipo==='fixa'||s.w===w));
   rqCtx={id,dow,w,atual:r.fa};
   $('fgT').textContent=`Sugerir troca de folga · ${DIAS_L[dow]} ${f2d(t)}`;
   let info, b='';
   if(pend) info=`Você já tem uma sugestão pendente (${descSol(pend)}). Cancele na aba Solicitações para pedir outra.`;
   else if(!r.lista.length) info=r.motivo;
   else {
-    info=`Sua folga nesta semana: ${DIAS_L[r.fa]}. Escolha o colega do seu setor e do seu horário que folga ${DIAS_L[dow]}: vocês trocam as folgas só nesta semana. A troca só vale depois que a liderança aprovar.`;
+    info=`Sua folga nesta semana: ${DIAS_L[r.fa]}. Escolha o colega do seu setor e do seu horário que folga ${DIAS_L[dow]}: vocês trocam as folgas só nesta semana. O colega precisa aceitar e depois a liderança aprova.`;
     r.lista.forEach(x=>{b+=`<button class="btn small" data-rq="semana" data-par="${x.id}">Trocar com ${esc(nomeCurto(x.nome))}: você folga ${DIAS[dow]}, ${esc(nomeCurto(x.nome))} folga ${DIAS[r.fa]}</button>`});
   }
   b+=`<button class="btn ghost small" data-rq="fechar">Fechar</button>`;
@@ -1847,9 +1872,9 @@ $('fgBtns').addEventListener('click',async e=>{
   const r=parceirosTroca(c,rqCtx.w,rqCtx.dow), p=r.lista.find(x=>x.id===b.dataset.par);
   if(!p){toast(r.motivo||'Troca não é mais possível.');dlg.close();return}
   const obs=prompt('Observação para a sua liderança (opcional):',''); if(obs===null) return;
-  const s={id:'s'+Date.now()+'-'+Math.random().toString(36).slice(2,6),ts:Date.now(),solicitante:emailsConta()[0]||'',colab:c.nome,setor:nomeSetor(c.setor),tipo:'semana',w:rqCtx.w,dia:rqCtx.dow,atual:r.fa,par:p.nome,obs:obs.trim().slice(0,300),status:'pendente'};
+  const s={id:'s'+Date.now()+'-'+Math.random().toString(36).slice(2,6),ts:Date.now(),solicitante:emailsConta()[0]||'',colab:c.nome,setor:nomeSetor(c.setor),tipo:'semana',w:rqCtx.w,dia:rqCtx.dow,atual:r.fa,par:p.nome,obs:obs.trim().slice(0,300),status:'aguardando'};
   b.disabled=true;
-  try{await novaSol(s); dlg.close(); toast('Sugestão enviada para a sua liderança.'); render()}
+  try{await novaSol(s); dlg.close(); toast(`Pedido enviado para ${p.nome} aceitar. Depois do aceite, vai para a liderança.`); render()}
   catch(err){toast(err.status===403||err.status===401?'Sua conta não tem permissão para registrar pedidos na planilha. Fale com o administrador.':'Não foi possível enviar. '+err.message); b.disabled=false}
 });
 
