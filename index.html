@@ -557,7 +557,7 @@ function cobertura(lista,extra){
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
 const APP_VER='2026-12-03.semfolga';
-const NOVIDADES=['Semanas de 21 a 26/12 e de 28/12 a 02/01: sem folga individual nem rodízio. Todos trabalham nos dias abertos (8h por dia).','Ordem dos setores: arraste os setores na aba Setores (ou a linha do setor na aba Mensal). A ordem vale em todo o sistema.','Aba Colaboradores: ordenar por setor (nomes de A a Z dentro de cada setor) ou só por nome.','Dias sem expediente: o administrador pode fechar a clínica para todos em um dia, na aba Mensal. Já estão fechados 24/12, 26/12, 31/12 e 02/01.','Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
+const NOVIDADES=['Semanas de 21 a 26/12 e de 28/12 a 02/01 travadas: sem folga individual nem rodízio, todos trabalham nos dias abertos (8h por dia). O administrador pode travar outras semanas curtas (até 4 dias abertos) em Dias sem expediente.','Ordem dos setores: arraste os setores na aba Setores (ou a linha do setor na aba Mensal). A ordem vale em todo o sistema.','Aba Colaboradores: ordenar por setor (nomes de A a Z dentro de cada setor) ou só por nome.','Dias sem expediente: o administrador pode fechar a clínica para todos em um dia, na aba Mensal. Já estão fechados 24/12, 26/12, 31/12 e 02/01.','Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
 let USER=null, ME=null, RO=false, HIST=null, HIST_LOADING=false, NOMES={}, marcadorOk=false, carregado=false;
@@ -1207,7 +1207,11 @@ const FECH_PADRAO=[
 ];
 let FECH=FECH_PADRAO.slice(), FECH_ABA=false, FECH_SEED=false, FECH_MIGRAR=false;
 // Semana sem folga: na semana de um dia fechado marcado assim, ninguém tem folga individual nem rodízio; todos trabalham nos dias abertos.
-function semanaSemFolga(w){return FECH.some(f=>f.semFolga&&Math.floor((f.t-REF0)/(7*864e5))===w)}
+// Semana travada só vale em semana curta: no máximo 4 dias abertos de segunda a sábado (feriados e dias fechados não contam).
+const SEMANA_CURTA=4;
+const semDe=t=>Math.floor((t-REF0)/(7*864e5));
+function diasAbertos(w,extraFechado){let n=0; for(let d=0;d<6;d++){const t=REF0+(w*7+d)*864e5; if(t!==extraFechado&&!ehFeriado(t)) n++} return n}
+function semanaSemFolga(w){return FECH.some(f=>f.semFolga&&semDe(f.t)===w)&&diasAbertos(w)<=SEMANA_CURTA}
 function setFech(L){FECH=(L||[]).filter(f=>f&&!isNaN(f.t)).sort((a,b)=>a.t-b.t); for(const k in FER_CACHE) delete FER_CACHE[k]}
 const dataBR=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+'/'+x.getUTCFullYear()};
 function feriadosAno(y){
@@ -1262,7 +1266,7 @@ const diaData=(w,d)=>REF+(w*7+d)*DIA_MS;
 const ehFeriado=t=>{const x=new Date(t);return !!feriadosAno(x.getUTCFullYear()).get(String(x.getUTCMonth()+1).padStart(2,'0')+'-'+String(x.getUTCDate()).padStart(2,'0'))};
 function parceirosTroca(c,w,d){
   const fs=folgasSemana(w), fa=fs.get(c.id), nada=m=>({fa,lista:[],motivo:m});
-  if(semanaSemFolga(w)) return nada('Semana sem folga: todos trabalham nos dias abertos e não há troca.');
+  if(semanaSemFolga(w)) return nada('Semana travada: todos trabalham nos dias abertos e não há troca.');
   if(d===6||fa===d) return nada(`${DIAS_L[d]} já é a folga nesta semana.`);
   if(c.sabFechado) return nada('O setor não abre no sábado: todos folgam no sábado e não há troca.');
   if(diaData(w,d)<VIG||diaData(w,fa)<VIG) return nada(`A troca precisa ficar dentro da escala, que começa em ${vigTxt()}.`);
@@ -1280,7 +1284,7 @@ async function aplicarTroca(aId,bId,w,d,fa){
 }
 // Gestor muda o dia de folga só nesta semana (domingo a sábado), sem precisar de colega.
 function motivoMover(c,w,d,fa){
-  if(semanaSemFolga(w)) return 'Semana sem folga: todos trabalham nos dias abertos e não há troca.';
+  if(semanaSemFolga(w)) return 'Semana travada: todos trabalham nos dias abertos e não há troca.';
   if(d===6||d===fa) return 'x';
   if(c.sabFechado) return 'O setor não abre no sábado: a folga fica no sábado.';
   if(diaData(w,d)<VIG||diaData(w,fa)<VIG) return `A escala começa em ${vigTxt()}.`;
@@ -1298,7 +1302,7 @@ function abrirFg(id,t){
   fgCtx={id,dow,w,fa:r.fa};
   $('fgT').textContent=`${c.nome} · ${DIAS_L[dow]} ${f2(dt)}`;
   const mm=motivoMover(c,w,dow,r.fa), cv=mm?null:coberturaMover(c,w,dow);
-  $('fgInfo').textContent=`Semana de ${f2(ini)} (dom) a ${f2(fim)} (sáb). ${semanaSemFolga(w)?'Semana sem folga individual: todos trabalham nos dias abertos':'Folga desta semana: '+DIAS_L[r.fa]}${ov?(par?` (troca com ${par.nome})`:' (troca manual)'):''}. Folga padrão: ${c.folgaAuto?'automática':'fixa'}, ${DIAS_L[c.folga]}.${mm&&mm!=='x'?' '+mm:''}${cv?` Folgando ${DIAS_L[dow]}, ficam ${cv.p} de ${cv.n} no setor (mínimo ${cv.min}).`:''}${r.fa!==dow&&r.lista.length?' Também é possível trocar com um colega do mesmo setor e horário:':''}`;
+  $('fgInfo').textContent=`Semana de ${f2(ini)} (dom) a ${f2(fim)} (sáb). ${semanaSemFolga(w)?'Semana travada: todos trabalham nos dias abertos':'Folga desta semana: '+DIAS_L[r.fa]}${ov?(par?` (troca com ${par.nome})`:' (troca manual)'):''}. Folga padrão: ${c.folgaAuto?'automática':'fixa'}, ${DIAS_L[c.folga]}.${mm&&mm!=='x'?' '+mm:''}${cv?` Folgando ${DIAS_L[dow]}, ficam ${cv.p} de ${cv.n} no setor (mínimo ${cv.min}).`:''}${r.fa!==dow&&r.lista.length?' Também é possível trocar com um colega do mesmo setor e horário:':''}`;
   let b='';
   if(!mm) b+=`<button class="btn small" data-fg="mover">Trocar dia de folga nesta semana: ${DIAS_L[r.fa]} → ${DIAS_L[dow]} ${f2(dt)}</button>`;
   if(r.fa!==dow) r.lista.forEach(x=>{b+=`<button class="btn ghost small" data-fg="troca" data-par="${x.id}">Trocar com ${esc(nomeCurto(x.nome))}: ${esc(nomeCurto(c.nome))} folga ${DIAS[dow]}, ${esc(nomeCurto(x.nome))} folga ${DIAS[r.fa]}</button>`});
@@ -1442,7 +1446,7 @@ function viewMensal(){
     <section><h4>Rodízio e feriados</h4><ul>
       <li>Com o rodízio ligado, as folgas automáticas giram uma posição por semana dentro da equipe. Folgas fixas e quem tem o sábado definido não giram.</li>
       <li>Feriados e dias sem expediente não são trabalhados e prevalecem sobre a folga.</li>
-      <li>Semana sem folga: ninguém tem folga individual nem rodízio; todos trabalham nos dias abertos e não há troca.</li>
+      <li>Semana travada (só em semana curta, com até 4 dias abertos): ninguém tem folga individual nem rodízio; todos trabalham nos dias abertos e não há troca.</li>
       ${fer.length?`<li>Neste mês: ${fer.join(', ')}.</li>`:''}</ul></section>
   </div></details>
   ${L.length?`<div class="scroll mesbox"><table class="mes"><thead>${head}</thead><tbody>${body}</tbody></table></div>`:'<p class="empty">Nenhum colaborador lançado.</p>'}
@@ -2016,11 +2020,11 @@ async function salvarFech(L,log){
   }catch(e){toast('Não foi possível salvar. '+e.message); return false}
 }
 function fechHTML(){
-  const lin=FECH.map((f,i)=>`<li>${dataBR(f.t)} (${DIAS_L[(new Date(f.t).getUTCDay()+6)%7]})${f.motivo?' · '+esc(f.motivo):''}${f.semFolga?' <span class="tag warn">semana sem folga</span>':''}${ROLE==='admin'?` <button class="btn ghost small" data-fcsem="${i}">${f.semFolga?'Liberar folgas na semana':'Semana sem folga'}</button> <button class="btn ghost small" data-fcdel="${i}">Reabrir</button>`:''}</li>`).join('');
+  const lin=FECH.map((f,i)=>`<li>${dataBR(f.t)} (${DIAS_L[(new Date(f.t).getUTCDay()+6)%7]})${f.motivo?' · '+esc(f.motivo):''}${f.semFolga?(semanaSemFolga(semDe(f.t))?' <span class="tag warn">semana travada: todos trabalham</span>':' <span class="tag bad">travada, mas a semana tem mais de 4 dias abertos: não vale</span>'):''}${ROLE==='admin'?` <button class="btn ghost small" data-fcsem="${i}">${f.semFolga?'Destravar semana':'Travar semana (todos trabalham)'}</button> <button class="btn ghost small" data-fcdel="${i}">Reabrir</button>`:''}</li>`).join('');
   return `<details class="params" style="margin:0 0 10px"${st.fechAberto?' open':''} id="fcBox"><summary>Dias sem expediente: clínica fechada para todos (${FECH.length})</summary>
-  <p class="note" style="margin-top:6px">Nesses dias ninguém trabalha e não há troca de folga; aparecem como F na escala. Se o dia fechado for um sábado, quem trabalharia no sábado não faz compensação nos dias úteis daquela semana. Em <b>semana sem folga</b>, ninguém tem folga individual nem rodízio: todos trabalham nos dias abertos, 8h por dia, e não há troca.</p>
+  <p class="note" style="margin-top:6px">Nesses dias ninguém trabalha e não há troca de folga; aparecem como F na escala. Se o dia fechado for um sábado, quem trabalharia no sábado não faz compensação nos dias úteis daquela semana. <b>Travar a semana</b>: ninguém tem folga individual nem rodízio, todos trabalham nos dias abertos e não há troca. Só é permitido em semana curta, com 4 dias abertos ou menos de segunda a sábado.</p>
   ${FECH.length?`<ul style="margin:6px 0 10px;padding-left:18px">${lin}</ul>`:'<p class="empty">Nenhum dia cadastrado.</p>'}
-  ${ROLE==='admin'?`<div class="row" style="align-items:center"><input type="date" id="fcData" min="2026-12-01" aria-label="Data"><input type="text" id="fcMot" maxlength="60" placeholder="Motivo (opcional)" aria-label="Motivo" style="flex:1 1 200px"><label class="chk" style="margin:0"><input type="checkbox" id="fcSem"> Semana sem folga (todos trabalham)</label><button class="btn small" id="fcAdd">Fechar a clínica neste dia</button></div>`:''}</details>`;
+  ${ROLE==='admin'?`<div class="row" style="align-items:center"><input type="date" id="fcData" min="2026-12-01" aria-label="Data"><input type="text" id="fcMot" maxlength="60" placeholder="Motivo (opcional)" aria-label="Motivo" style="flex:1 1 200px"><label class="chk" style="margin:0"><input type="checkbox" id="fcSem"> Travar a semana (todos trabalham)</label><button class="btn small" id="fcAdd">Fechar a clínica neste dia</button></div>`:''}</details>`;
 }
 $('painel').addEventListener('toggle',e=>{if(e.target.id==='fcBox') st.fechAberto=e.target.open},true);
 $('painel').addEventListener('click',async e=>{
@@ -2030,12 +2034,14 @@ $('painel').addEventListener('click',async e=>{
     if((new Date(t).getUTCDay()+6)%7===6){toast('Domingo já é folga de todos.');return}
     if(FECH.some(f=>f.t===t)){toast('Esse dia já está fechado.');return}
     const motivo=($('fcMot').value||'').trim().slice(0,60), semFolga=$('fcSem').checked;
-    if(!confirm(`Fechar a clínica em ${dataBR(t)} para todos?${motivo?' Motivo: '+motivo+'.':''}${semFolga?' Nessa semana ninguém terá folga individual.':''}`)) return;
+    if(semFolga){const n=diasAbertos(semDe(t),t); if(n>SEMANA_CURTA){toast(`Com ${dataBR(t)} fechado, a semana ainda tem ${n} dias abertos. Só dá para travar semana com ${SEMANA_CURTA} dias abertos ou menos.`);return}}
+    if(!confirm(`Fechar a clínica em ${dataBR(t)} para todos?${motivo?' Motivo: '+motivo+'.':''}${semFolga?' A semana fica travada: ninguém terá folga individual.':''}`)) return;
     st.fechAberto=true; await salvarFech(FECH.concat([{t,motivo,semFolga}]),`${dataBR(t)} fechado${motivo?' ('+motivo+')':''}`); return}
   const bs=e.target.closest('button[data-fcsem]');
   if(bs){const f=FECH[Number(bs.dataset.fcsem)]; if(!f) return; const nv=!f.semFolga;
-    if(!confirm(nv?`Semana de ${dataBR(f.t)}: todos trabalham nos dias abertos, sem folga individual nem rodízio. Confirmar?`:`Semana de ${dataBR(f.t)}: voltar às folgas e ao rodízio normais?`)) return;
-    st.fechAberto=true; await salvarFech(FECH.map(x=>x===f?Object.assign({},x,{semFolga:nv}):x),`Semana de ${dataBR(f.t)}: ${nv?'sem folga':'folgas normais'}`); return}
+    if(nv){const n=diasAbertos(semDe(f.t)); if(n>SEMANA_CURTA){toast(`A semana de ${dataBR(f.t)} tem ${n} dias abertos. Só dá para travar semana com ${SEMANA_CURTA} dias abertos ou menos.`);return}}
+    if(!confirm(nv?`Travar a semana de ${dataBR(f.t)}: todos trabalham nos dias abertos, sem folga individual nem rodízio. Confirmar?`:`Destravar a semana de ${dataBR(f.t)}: voltar às folgas e ao rodízio normais?`)) return;
+    st.fechAberto=true; await salvarFech(FECH.map(x=>x===f?Object.assign({},x,{semFolga:nv}):x),`Semana de ${dataBR(f.t)}: ${nv?'travada (sem folga)':'destravada'}`); return}
   const b=e.target.closest('button[data-fcdel]');
   if(b){const f=FECH[Number(b.dataset.fcdel)]; if(!f) return; if(!confirm(`Reabrir a clínica em ${dataBR(f.t)}? O dia volta a ter expediente normal.`)) return;
     st.fechAberto=true; await salvarFech(FECH.filter(x=>x!==f),`${dataBR(f.t)} reaberto`)}
