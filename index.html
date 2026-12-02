@@ -1215,8 +1215,9 @@ function montarMes(lista){
   const cel=(c,d)=>{
     if(d.t<VIG) return {txt:'–',plain:'',cls:'pre',folga:false};
     if(d.dow===6) return {txt:'D',plain:'Folga',cls:'off'+(d.fer?' ferc':''),folga:true};
-    const fg=cache[d.w].get(c.id); const tr=!!(c.trocas&&c.trocas[d.w]!=null); if(d.dow===fg) return {txt:'D',plain:'Folga',cls:'off'+(tr?' troca':'')+(d.fer?' ferc':''),folga:true};
-    if(d.fer) return {txt:'F',plain:'Feriado',cls:'ferc',folga:true,feriado:true};
+    // Feriado ou clínica fechada prevalece sobre a folga: o dia aparece como F para todos.
+    if(d.fer) return {txt:'F',plain:d.fer.startsWith('Clínica fechada')?'Clínica fechada':'Feriado',cls:'ferc',folga:true,feriado:true};
+    const fg=cache[d.w].get(c.id); const tr=!!(c.trocas&&c.trocas[d.w]!=null); if(d.dow===fg) return {txt:'D',plain:'Folga',cls:'off'+(tr?' troca':''),folga:true};
     const sabFer=!!feriadosAno(new Date(d.t+(5-d.dow)*DIA_MS).getUTCFullYear()).get((()=>{const x=new Date(d.t+(5-d.dow)*DIA_MS);return String(x.getUTCMonth()+1).padStart(2,'0')+'-'+String(x.getUTCDate()).padStart(2,'0')})())&&d.dow<5;
     const key=c.id+'|'+fg+'|'+sabFer; const j=jc[key]||(jc[key]=jornada(Object.assign({},c,{folga:fg,_sabFer:sabFer}))); const x=j.dias[d.dow];
     return {txt:clock(x.ini)+'<br>'+clock(x.fim),plain:clock(x.ini)+' às '+clock(x.fim),cls:'',folga:false};
