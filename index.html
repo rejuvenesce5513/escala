@@ -1606,8 +1606,11 @@ function render(){
   document.querySelector('main .grid').classList.toggle('stack',!semForm);
   renderCards(); renderLista(); renderSetores(); syncForm();
   const legend=`<p class="note">Folga automática: distribui as folgas da equipe de forma equilibrada, com no mínimo 50% presente em cada dia de operação; no empate, escolhe o dia com menos folgas na clínica toda. Jornada de ${params.semanal||LIMITE}h: quem folga no sábado divide as horas de segunda a sexta; quem trabalha no sábado escolhe Integral (horas iguais nos 5 dias, sábado incluído) ou Meio sábado com compensação (sábado com ${params.sabado}h e a outra metade compensada nos 4 dias úteis). Jornada de 40h: 8h em todos os dias trabalhados, sem compensação. Barras: <span class="tag ok">até 8h</span><span class="tag">acima de 8h</span><span class="tag">sábado</span> em escala até 10h. Dias acima de 8h usam a compensação da CCT SINDEESS 2026/2027 (cláusula 8.1, limite de 10h por dia), vigente até 31/03/2027.</p>`;
+  // Guarda a posição de rolagem (página e tabela mensal) para a tela não voltar ao topo depois de salvar uma troca.
+  const mb0=document.querySelector('.mesbox'), pos0=mb0&&render._view===st.view?{t:mb0.scrollTop,l:mb0.scrollLeft}:null, wy0=window.scrollY, wx0=window.scrollX, mesmaAba=render._view===st.view; render._view=st.view;
   $('painel').innerHTML=st.view==='perfis'?viewPerfis():st.view==='solic'?viewSolic():st.view==='hist'?viewHist():st.view==='lista'?viewLista():st.view==='setores'?viewSetores():viewMensal();
   aplicarRO(); ajustarMesbox();
+  if(mesmaAba){ const mb1=document.querySelector('.mesbox'); if(mb1&&pos0){mb1.scrollTop=pos0.t; mb1.scrollLeft=pos0.l} window.scrollTo(wx0,wy0) }
 }
 
 
