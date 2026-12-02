@@ -40,7 +40,7 @@ button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 16px}
 .titlebar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 0 10px;flex-wrap:wrap}
 .titlebar h1{margin:0;font-size:1.25rem;font-weight:700;letter-spacing:-.01em}
 .titlebar .sub{color:var(--ink-2);font-size:.85rem}
@@ -178,10 +178,14 @@ table.mes tr.sec td.stick{background:var(--brand-soft)}
 .sugest .meta{display:block;font-size:.75rem;color:var(--ink-2)}
 .sugest .novo{color:var(--brand);font-weight:600}
 .sugest .vazio{padding:7px 8px;font-size:.82rem;color:var(--ink-2)}
-.tlista{min-width:1320px}
+.tlista{min-width:0;width:100%}
 .tlista td{vertical-align:middle;padding:6px 5px}
 .tlista select,.tlista input{width:100%;min-height:32px;padding:4px 6px;font-size:.82rem}
-.tlista .nomeSel{min-width:200px;font-weight:600}
+.tlista .nomeSel{min-width:170px;font-weight:600}
+.tlista .emailSel{min-width:170px}
+.tlista td.hor{white-space:nowrap}
+.grid.stack{grid-template-columns:1fr}
+.grid.stack>section:first-child{display:block}
 .tlista .sm{font-size:.74rem;color:var(--ink-2)}
 #avLista li{margin:4px 0}
 .thist{min-width:760px}
@@ -526,7 +530,7 @@ function cobertura(lista,extra){
 // ---------- armazenamento ----------
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
-const APP_VER='2026-12-02.abas';
+const APP_VER='2026-12-02.lista';
 const NOVIDADES=['Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
@@ -1296,17 +1300,15 @@ function viewLista(){
     <td><input type="text" class="nomeSel" data-id="${c.id}" value="${esc(c.nome)}" maxlength="80" aria-label="Nome"></td>
     <td><select class="setSel" data-id="${c.id}" aria-label="Setor de ${esc(c.nome)}">${optSet(c)}</select></td>
     <td><select class="fgSel" data-id="${c.id}" aria-label="Folga de ${esc(c.nome)}">${fgOpts(c)}</select></td>
-    <td><select class="compSel" data-id="${c.id}" aria-label="Jornada de ${esc(c.nome)}">${compOpts(modoDe(c),!podeSab(c))}</select></td>
     <td><input type="email" class="emailSel" data-id="${c.id}" value="${esc(c.email||'')}" maxlength="120" placeholder="nome@clinicarejuvenesce.com.br" aria-label="E-mail de ${esc(c.nome)}"></td>
     <td><input type="time" class="iniSel" data-id="${c.id}" value="${c.inicio||params.inicio}" aria-label="Entrada de ${esc(c.nome)}"></td>
     <td><select class="tsSel" data-id="${c.id}" aria-label="Sábado de ${esc(c.nome)}">${tsOpts(c.trabSab||'auto')}</select></td>
-    <td class="c"><b>${dur(j.total)}</b><div class="sm">${u?clock(u.ini)+' às '+clock(u.fim):''}${sb.trab?'<br>sáb '+clock(sb.ini)+' às '+clock(sb.fim):''}</div></td>
-    <td>${tags(j.alertas)}</td>
+    <td class="c hor"><b>${dur(j.total)}</b><div class="sm">${u?clock(u.ini)+' às '+clock(u.fim):''}${sb.trab?'<br>sáb '+clock(sb.ini)+' às '+clock(sb.fim):''}</div>${j.alertas.length?'<div>'+tags(j.alertas)+'</div>':''}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button class="btn ghost small" data-lact="del" data-id="${c.id}" aria-label="Remover ${esc(c.nome)}">Remover</button></div></td></tr>`}).join('');
   return `<h2>Colaboradores</h2>
   <div class="bulk" role="search"><label class="lbl" for="lBusca" style="width:auto">Buscar</label><input type="search" id="lBusca" value="${esc(st.busca)}" placeholder="Nome do colaborador" style="flex:1 1 220px">
-  <span class="tag">${L.length} de ${(st.setor?EF.filter(c=>c.setor===st.setor):EF).length}</span><button class="btn small" data-lnovo>Lançar novo</button></div>
-  ${L.length?`<div class="scroll"><table class="tlista"><thead><tr><th>Nome</th><th>Setor</th><th>Folga</th><th>Jornada</th><th>E-mail</th><th>Entrada</th><th>Sábado</th><th class="c">Semana e horário</th><th>Alertas</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Nenhum colaborador encontrado.</p>'}
+  <span class="tag">${L.length} de ${(st.setor?EF.filter(c=>c.setor===st.setor):EF).length}</span><button class="btn small" data-lnovo>${st.formAberto?'Fechar formulário':(ROLE==='admin'?'Lançar novo · importar · parâmetros':'Lançar novo')}</button></div>
+  ${L.length?`<div class="scroll"><table class="tlista"><thead><tr><th>Nome</th><th>Setor</th><th>Folga</th><th>E-mail</th><th>Entrada</th><th>Sábado</th><th class="c">Semana e horário</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Nenhum colaborador encontrado.</p>'}
   <p class="note">As alterações feitas na tabela são salvas assim que você sai do campo ou troca a opção. Para mudar o nome, edite e saia do campo.</p>`;
 }
 $('painel').addEventListener('input',e=>{
@@ -1338,7 +1340,7 @@ $('painel').addEventListener('change',async e=>{
   try{await salvarColab(d,raw.id);toast(t.classList.contains('nomeSel')?'Nome atualizado.':'Setor atualizado.')}catch(err){toast('Não foi possível salvar.');render()}
 });
 $('painel').addEventListener('click',async e=>{
-  if(e.target.closest('button[data-lnovo]')){resetForm();$('iNome').focus();$('formTitle').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(e.target.closest('button[data-lnovo]')){st.formAberto=!st.formAberto; resetForm(); render(); if(st.formAberto){$('formTitle').scrollIntoView({behavior:'smooth',block:'start'});$('iNome').focus({preventScroll:true})} return}
   const b=e.target.closest('button[data-lact]'); if(!b) return;
   const c=colabs.find(x=>x.id===b.dataset.id); if(!c) return;
   if(b.dataset.lact==='ver'){st.view='individual';st.colab=c.id;render();window.scrollTo({top:0,behavior:'smooth'});return}
@@ -1567,7 +1569,9 @@ function render(){
   $('fColab').innerHTML=`<option value="">Colaborador</option>`+pool.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('');
   $('fColab').value=st.colab;
   if(st.view==='individual' && !st.colab && pool[0] && ROLE!=='user') st.colab=pool[0].id, $('fColab').value=st.colab;
-  document.querySelector('main .grid').classList.toggle('wide',RO||ROLE==='user'||(ROLE==='lider'&&!LIDER_SET.size)||st.view!=='lista');
+  const semForm=RO||ROLE==='user'||(ROLE==='lider'&&!LIDER_SET.size)||st.view!=='lista'||!st.formAberto;
+  document.querySelector('main .grid').classList.toggle('wide',semForm);
+  document.querySelector('main .grid').classList.toggle('stack',!semForm);
   renderCards(); renderLista(); renderSetores(); syncForm();
   const legend=`<p class="note">Folga automática: distribui as folgas da equipe de forma equilibrada, com no mínimo 50% presente em cada dia de operação; no empate, escolhe o dia com menos folgas na clínica toda. Jornada de ${params.semanal||LIMITE}h: quem folga no sábado divide as horas de segunda a sexta; quem trabalha no sábado escolhe Integral (horas iguais nos 5 dias, sábado incluído) ou Meio sábado com compensação (sábado com ${params.sabado}h e a outra metade compensada nos 4 dias úteis). Jornada de 40h: 8h em todos os dias trabalhados, sem compensação. Barras: <span class="tag ok">até 8h</span><span class="tag">acima de 8h</span><span class="tag">sábado</span> em escala até 10h. Dias acima de 8h usam a compensação da CCT SINDEESS 2026/2027 (cláusula 8.1, limite de 10h por dia), vigente até 31/03/2027.</p>`;
   $('painel').innerHTML=st.view==='perfis'?viewPerfis():st.view==='solic'?viewSolic():st.view==='hist'?viewHist():st.view==='lista'?viewLista():st.view==='setores'?viewSetores():viewMensal();
