@@ -343,8 +343,7 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
       <div class="field">
         <span class="lbl" id="sabFLbl">Jornada</span>
         <div class="comp-opts" id="iCompH" role="group" aria-labelledby="sabFLbl">
-          <button data-h="int" aria-pressed="true" title="Jornada semanal dos parâmetros; sábado trabalhado das 08h às 12h">Padrão</button>
-          <button data-h="40" aria-pressed="false" title="40h semanais; sábado trabalhado das 08h às 12h">40h</button>
+          <button data-h="int" aria-pressed="true" title="40h semanais; sábado trabalhado das 08h às 12h e compensação terminando às 18:30">40h</button>
         </div>
       </div>
       <div class="field">
@@ -381,7 +380,7 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
         <div class="pgrid">
           <div class="field"><label for="pIni">Entrada padrão</label><input type="time" id="pIni"></div>
           <div class="field"><label for="pInt">Intervalo (min)</label><input type="number" id="pInt" min="0" max="120" step="15"></div>
-          <div class="field"><label for="pSem">Jornada semanal (h)</label><input type="number" id="pSem" min="30" max="44" step="1"></div>
+          <div class="field"><label for="pSem">Jornada semanal (h)</label><input type="number" id="pSem" min="40" max="40" step="1" disabled title="Todas as jornadas são de 40h"></div>
           <div class="field"><label for="pSab">Meio sábado (h)</label><input type="number" id="pSab" min="0" max="8" step="0.5"></div>
           <div class="field"><label for="pAbre">Clínica abre</label><input type="time" id="pAbre"></div>
           <div class="field"><label for="pFecha">Clínica fecha</label><input type="time" id="pFecha"></div>
@@ -441,10 +440,11 @@ const BASE_SETORES=[
 let SETORES=BASE_SETORES.slice(); let SMAP=Object.fromEntries(SETORES.map(s=>[s.id,s])); let custom=[]; let REMOVIDOS=[];
 const PREF=[5,0,4,2,1,3]; // desempate: Sáb, Seg, Sex, Qua, Ter, Qui
 let seq=0; const novoTs=()=>Date.now()*100+(seq++%100);
-const LIMITE=42;
+const LIMITE=40; // todas as jornadas são de 40h semanais
+const FIM_COMP='18:30'; // dias com compensação terminam às 18:30
 
 const SAB_INI='08:00';
-let params={inicio:'08:00',intervalo:60,semanal:42,sabado:4,abertura:'06:40',fechamento:'18:30',rodizio:true,vigencia:'15'};
+let params={inicio:'08:00',intervalo:60,semanal:40,sabado:4,abertura:'06:40',fechamento:'18:30',rodizio:true,vigencia:'15'};
 let colabs=[]; let EF=[];
 let store=null; // {kind:'db'|'local', ...}
 const st={view:'geral',setor:'',colab:'',editId:null,form:{nome:'',setor:'comercial',folga:-1,sabado:'meio',trabSab:'auto',inicio:''}};
@@ -458,7 +458,7 @@ function clock(min){min=Math.round(min);const h=Math.floor(min/60)%24,m=min%60;r
 function dur(min){min=Math.round(min);const h=Math.floor(min/60),m=min%60;return m?h+'h'+String(m).padStart(2,'0'):h+'h'}
 
 function jornada(c){
-  const sem=c.modo==='40'?2400:(Number(params.semanal)||LIMITE)*60;
+  const sem=LIMITE*60;
   const trab=[0,1,2,3,4,5].filter(d=>d!==c.folga);
   // Sábado trabalhado é sempre meio período (08h às 12h). As horas restantes da semana são divididas igualmente nos dias úteis trabalhados.
   const meio=trab.includes(5)&&!c._sabFer;
@@ -470,7 +470,8 @@ function jornada(c){
     if(d===6||d===c.folga) return {trab:false};
     const min=d===5&&meio?sabMin:utilMin;
     const inter=min>360?params.intervalo:0;
-    const i0=d===5?toMin(SAB_INI):ini;
+    // Dia com compensação (mais de 8h) termina sempre às 18:30: a entrada é antecipada ou adiada para isso.
+    const i0=d===5?toMin(SAB_INI):min>480.5?toMin(FIM_COMP)-min-inter:ini;
     return {trab:true,min,compMin:Math.max(0,min-480),sab:d===5,ini:i0,fim:i0+min+inter,inter};
   });
   const total=dias.reduce((a,x)=>a+(x.trab?x.min:0),0);
@@ -485,7 +486,7 @@ function jornada(c){
   return {dias,total,alertas};
 }
 function podeSab(c){const st0=SMAP[c.setor];if(c.trabSab==='nao')return false;if(c.trabSab==='sim')return true;return (!st0||st0.sab)&&(c.folga!==5||c.rodizio||c.folgaAuto)}
-function compTxt(c){const sb=podeSab(c)?'sábado 08h–12h compensado':''; return c.modo==='40'?'40h'+(sb?' · '+sb:''):sb}
+function compTxt(c){return podeSab(c)?'sábado 08h–12h compensado':''}
 function presente(c,d){return d!==6 && d!==c.folga}
 // Folga automática: distribui por equipe com no mínimo 50% presente em cada dia de operação
 function resolver(lista,extra){
@@ -527,8 +528,8 @@ function cobertura(lista,extra){
 // ---------- armazenamento ----------
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
-const APP_VER='2026-12-02.sab08-12';
-const NOVIDADES=['Sábado trabalhado passa a ser sempre das 08h às 12h, para todos (inclusive 40h). As horas restantes da semana são divididas igualmente nos dias úteis: em 40h, 9h por dia.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana". A semana vai de domingo a sábado.','Troca de folga pedida pelo colaborador agora precisa do aceite do colega antes de ir para a liderança. Os pedidos para você aceitar aparecem na aba Solicitações.','Início da escala configurável: terça 15/12/2026 ou segunda 14/12/2026 (início da semana), na aba Mensal.','Troca de folga só com colega do mesmo setor e do mesmo horário, dentro da mesma semana: os dois trocam as folgas e a cobertura do setor não muda.','Equipes que trabalham no sábado passam a ter meio sábado (08h às 12h) como padrão; as horas restantes são divididas igualmente nos dias úteis.','Perfis de acesso: Administrador vê e edita todos os setores; Liderança vê e edita só os setores que lidera; os demais usuários veem os próprios dados e a escala mensal da equipe.','Usuários podem sugerir outro dia de folga tocando no dia na aba Mensal. A troca só vale depois que a liderança do setor aprovar na aba Solicitações.','Correção: ao fechar o sábado de um setor, todos do setor passam a trabalhar de segunda a sexta (8h24 por dia), sem rodízio. Ao reabrir, as folgas e o rodízio anteriores voltam.','Só continua escalado no sábado quem estiver marcado como "Trabalha no sábado: Sim"; essas pessoas aparecem com o alerta "Setor não abre sábado".'];
+const APP_VER='2026-12-02.40h';
+const NOVIDADES=['Todas as jornadas são de 40h. Nos dias com compensação (semana com sábado trabalhado), o expediente termina sempre às 18:30: 9h de trabalho, das 08:30 às 18:30 com 1h de intervalo.','Sábado trabalhado passa a ser sempre das 08h às 12h, para todos (inclusive 40h). As horas restantes da semana são divididas igualmente nos dias úteis: em 40h, 9h por dia.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana". A semana vai de domingo a sábado.','Troca de folga pedida pelo colaborador agora precisa do aceite do colega antes de ir para a liderança. Os pedidos para você aceitar aparecem na aba Solicitações.','Início da escala configurável: terça 15/12/2026 ou segunda 14/12/2026 (início da semana), na aba Mensal.','Troca de folga só com colega do mesmo setor e do mesmo horário, dentro da mesma semana: os dois trocam as folgas e a cobertura do setor não muda.','Equipes que trabalham no sábado passam a ter meio sábado (08h às 12h) como padrão; as horas restantes são divididas igualmente nos dias úteis.','Perfis de acesso: Administrador vê e edita todos os setores; Liderança vê e edita só os setores que lidera; os demais usuários veem os próprios dados e a escala mensal da equipe.','Usuários podem sugerir outro dia de folga tocando no dia na aba Mensal. A troca só vale depois que a liderança do setor aprovar na aba Solicitações.','Correção: ao fechar o sábado de um setor, todos do setor passam a trabalhar de segunda a sexta (8h24 por dia), sem rodízio. Ao reabrir, as folgas e o rodízio anteriores voltam.','Só continua escalado no sábado quem estiver marcado como "Trabalha no sábado: Sim"; essas pessoas aparecem com o alerta "Setor não abre sábado".'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
 let USER=null, ME=null, RO=false, HIST=null, HIST_LOADING=false, NOMES={}, marcadorOk=false, carregado=false;
@@ -707,7 +708,7 @@ async function gLer(avisar){
   if(!pr||!se||!co) throw new Error('A planilha não tem as abas Parametros, Setores e Colaboradores.');
   const par=t=>{const r=pr.find(x=>norm(x[0]).startsWith(norm(t)));return r?r[1]:''};
   const ent=gMin(par('Entrada padrão')),ab=gMin(par('Clínica abre')),fe=gMin(par('Clínica fecha'));
-  params=Object.assign({},params,{semanal:Number(par('Jornada semanal'))||42,intervalo:Number(par('Intervalo'))||0,sabado:Number(par('Meio sábado'))||4,
+  params=Object.assign({},params,{semanal:LIMITE,intervalo:Number(par('Intervalo'))||0,sabado:Number(par('Meio sábado'))||4,
     inicio:isNaN(ent)?'08:00':gHHMM(ent),abertura:isNaN(ab)?'06:40':gHHMM(ab),fechamento:isNaN(fe)?'18:30':gHHMM(fe),rodizio:norm(par('Rodízio'))==='sim',vigencia:/14\/12|\b14\b/.test(String(par('Início da escala')))?'14':'15'});
   const ns=[], idDe=new Map();
   se.slice(1).forEach((r,i)=>{const nome=String(r[0]).trim(); if(!nome||idDe.has(norm(nome)))return; const id='st'+i; idDe.set(norm(nome),id); ns.push({id,nome,sab:norm(r[1])!=='nao'})});
@@ -932,12 +933,12 @@ function fillSelects(){
   fillSetorSelects();
   $('iFolga').innerHTML=`<button type="button" data-d="-1" aria-pressed="true">Auto</button>`+DIAS.slice(0,6).map((d,i)=>`<button type="button" data-d="${i}" aria-pressed="false">${d}</button>`).join('');
 }
-function fillParams(){$('pIni').value=params.inicio;$('pInt').value=params.intervalo;$('pSem').value=params.semanal||LIMITE;$('pSab').value=params.sabado;$('pAbre').value=params.abertura||'06:40';$('pFecha').value=params.fechamento||'18:30';$('pVig').value=params.vigencia==='14'?'14':'15';aplicarVig()}
+function fillParams(){$('pIni').value=params.inicio;$('pInt').value=params.intervalo;$('pSem').value=LIMITE;$('pSab').value=params.sabado;$('pAbre').value=params.abertura||'06:40';$('pFecha').value=params.fechamento||'18:30';$('pVig').value=params.vigencia==='14'?'14':'15';aplicarVig()}
 function syncForm(){
   const f=st.form;
   $('iNome').value=f.nome; $('iSetor').value=f.setor;
   [...$('iFolga').children].forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.d)===f.folga)));
-  [...$('iCompH').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===(f.sabado==='40'?'40':'int'))));
+  [...$('iCompH').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h==='int')));
   $('iIni').value=f.inicio||'';
   [...$('iTS').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===(f.trabSab||'auto'))));
   $('bSalvar').textContent=st.editId?'Salvar alterações':'Adicionar';
@@ -1014,7 +1015,7 @@ $('bSalvar').addEventListener('click',async()=>{
   catch(e){toast('Não foi possível salvar. Verifique sua permissão de edição.')}
 });
 $('bParams').addEventListener('click',async()=>{
-  const p={inicio:$('pIni').value||'08:00',intervalo:Number($('pInt').value)||0,semanal:Number($('pSem').value)||LIMITE,sabado:Number($('pSab').value)||0,abertura:$('pAbre').value||'06:40',fechamento:$('pFecha').value||'18:30',vigencia:$('pVig').value==='14'?'14':'15'};
+  const p={inicio:$('pIni').value||'08:00',intervalo:Number($('pInt').value)||0,semanal:LIMITE,sabado:Number($('pSab').value)||0,abertura:$('pAbre').value||'06:40',fechamento:$('pFecha').value||'18:30',vigencia:$('pVig').value==='14'?'14':'15'};
   try{await salvarParams(p);toast('Parâmetros salvos.')}catch(e){toast('Não foi possível salvar os parâmetros.')}
 });
 $('bSeed').addEventListener('click',async()=>{
@@ -1379,15 +1380,16 @@ function textoMes(lista){
   return t;
 }
 // ---------- compensação no painel ----------
-const MODOS=[['int','Jornada padrão · sábado 08h–12h'],['40','40h · sábado 08h–12h']];
-const MODOS_SEG_SEX=[['int','Jornada padrão'],['40','40h (8h por dia)']];
-function modoDe(c){return c.modo==='meio'?'int':c.modo}
+const MODOS=[['int','40h · sábado 08h–12h']];
+const MODOS_SEG_SEX=[['int','40h (8h por dia)']];
+function modoDe(c){return 'int'}
 function compOpts(m,segSex){return (segSex?MODOS_SEG_SEX:MODOS).map(([v,t])=>`<option value="${v}"${v===m?' selected':''}>${t}</option>`).join('')}
 function dadosModo(raw,m){const r=Object.assign({},raw);delete r.id;delete r.compensa;delete r.compHoras;return Object.assign(r,{sabado:m})}
 st.bulk={alvo:'todos',modo:'int'};
 const TS=[['auto','Sábado: automático'],['sim','Trabalha no sábado'],['nao','Não trabalha no sábado']];
 function tsOpts(m){return TS.map(([v,t])=>`<option value="${v}"${v===m?' selected':''}>${t}</option>`).join('')}
 function bulkHTML(s,arr){
+  return ''; // jornada única de 40h: não há jornada em massa
   if(!arr.length) return '';
   if(!s.sab&&st.bulk.alvo!=='todos') st.bulk.alvo='todos';
   const o=(v,t)=>`<option value="${v}"${st.bulk.alvo===v?' selected':''}>${t}</option>`;
@@ -1523,7 +1525,7 @@ async function baixarXlsx(lista){
   const L=ordenar(lista);
   const a=[['Setor','Colaborador','Folga','Jornada','Seg','Ter','Qua','Qui','Sex','Sáb','Dom','Total semanal']].concat(L.map(c=>{const j=jornada(c);
     return [nomeSetor(c.setor),c.nome,DIAS_L[c.folga],compTxt(c)||'segunda a sexta'].concat(j.dias.map(x=>x.trab?clock(x.ini)+' às '+clock(x.fim):'Folga'),[dur(j.total)])}));
-  const b=[['Nome','Setor','Folga','Jornada','Entrada','Trabalha sábado','Setor abre sábado']].concat(L.map(c=>[c.nome,nomeSetor(c.setor),DIAS[c.folga],c.modo==='meio'?'Compensado':c.modo==='40'?'40h':'Integral',c.inicio||params.inicio,c.trabSab==='sim'?'Sim':c.trabSab==='nao'?'Não':'Automático',(SMAP[c.setor]||{}).sab?'Sim':'Não']));
+  const b=[['Nome','Setor','Folga','Jornada','Entrada','Trabalha sábado','Setor abre sábado']].concat(L.map(c=>[c.nome,nomeSetor(c.setor),DIAS[c.folga],'40h',c.inicio||params.inicio,c.trabSab==='sim'?'Sim':c.trabSab==='nao'?'Não':'Automático',(SMAP[c.setor]||{}).sab?'Sim':'Não']));
   const wb=XLSX.utils.book_new();
   const w1=XLSX.utils.aoa_to_sheet(a); w1['!cols']=[{wch:24},{wch:30},{wch:10},{wch:24}].concat(Array(7).fill({wch:15}),[{wch:13}]);
   const w2=XLSX.utils.aoa_to_sheet(b); w2['!cols']=[{wch:30},{wch:24},{wch:8},{wch:12},{wch:9},{wch:16},{wch:18}];
