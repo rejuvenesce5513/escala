@@ -63,6 +63,7 @@ select,input[type=text],input[type=email],input[type=search],input[type=time],in
 main{padding:16px 0 40px}
 .grid{display:grid;grid-template-columns:330px 1fr;gap:16px;align-items:start}
 @media (max-width:860px){.grid{grid-template-columns:1fr}}
+.grid>section{min-width:0}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
 .panel h2{margin:0 0 12px;font-size:1rem;font-weight:700}
 .panel h3{margin:18px 0 8px;font-size:.92rem;font-weight:600}
@@ -293,22 +294,19 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
       <h1 id="hTitulo">Escala 5x2 a partir de 15/12/2026</h1>
       <span class="sub" id="plInfo">Domingo é folga fixa de todos.</span>
       <span class="sub" id="perfilInfo" hidden></span>
-      <span class="row"><button class="btn ghost small" id="plAtual" hidden>Atualizar</button><a class="btn ghost small" id="plAbrir" target="_blank" rel="noopener" hidden>Abrir planilha</a><button class="btn ghost small" id="plSair" hidden>Sair</button></span>
+      <span class="row"><button class="btn ghost small" id="plAtual" hidden>Atualizar</button><button class="btn ghost small" id="plSair" hidden>Sair</button></span>
     </div>
     <div class="filters">
       <div class="seg" role="group" aria-label="Visão">
-        <button data-view="geral" aria-pressed="true">Geral</button>
-        <button data-view="equipe" aria-pressed="false">Por equipe</button>
-        <button data-view="individual" aria-pressed="false">Individual</button>
+        <button data-view="mensal" aria-pressed="true">Mensal</button>
         <button data-view="lista" aria-pressed="false">Colaboradores</button>
-        <button data-view="mensal" aria-pressed="false">Mensal</button>
         <button data-view="setores" aria-pressed="false">Setores</button>
         <button data-view="hist" aria-pressed="false">Histórico</button>
         <button data-view="solic" aria-pressed="false" hidden>Solicitações</button>
         <button data-view="perfis" aria-pressed="false" hidden>Perfis de acesso</button>
       </div>
       <select id="fSetor" aria-label="Setor"></select>
-      <select id="fColab" aria-label="Colaborador"></select>
+      <select id="fColab" aria-label="Colaborador" hidden></select>
     </div>
     <div class="days" id="cards" aria-live="polite"></div>
   </div>
@@ -367,9 +365,9 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
 
       <div class="imp" id="boxImp" aria-labelledby="impTitle">
         <h2 id="impTitle">Importar em massa</h2>
-        <p>Preencha a planilha modelo e envie aqui. Aceita .xlsx e .csv. Setores que não existem são criados quando a coluna Setor abre sábado estiver preenchida.</p>
-        <div class="row" style="margin-bottom:10px"><button class="btn ghost small" id="bModelo" hidden>Baixar planilha modelo</button></div>
-        <input type="file" id="iArq" class="file" accept=".xlsx,.xls,.csv" aria-label="Escolher planilha">
+        <p>Preencha o modelo em Excel e envie aqui. Aceita .xlsx e .csv. Setores que não existem são criados quando a coluna Setor abre sábado estiver preenchida.</p>
+        <div class="row" style="margin-bottom:10px"><button class="btn ghost small" id="bModelo" hidden>Baixar modelo em Excel</button></div>
+        <input type="file" id="iArq" class="file" accept=".xlsx,.xls,.csv" aria-label="Escolher arquivo">
         <div id="impPrev"></div>
         <label class="chk"><input type="checkbox" id="iSubst"> Apagar os colaboradores atuais antes de importar</label>
         <button class="btn" id="bImportar" disabled>Importar</button>
@@ -447,7 +445,7 @@ const SAB_INI='08:00';
 let params={inicio:'08:00',intervalo:60,semanal:40,sabado:4,abertura:'06:40',fechamento:'18:30',rodizio:true,vigencia:'15'};
 let colabs=[]; let EF=[];
 let store=null; // {kind:'db'|'local', ...}
-const st={view:'geral',setor:'',colab:'',editId:null,form:{nome:'',setor:'comercial',folga:-1,sabado:'meio',trabSab:'auto',inicio:''}};
+const st={view:'mensal',setor:'',colab:'',editId:null,form:{nome:'',setor:'comercial',folga:-1,sabado:'meio',trabSab:'auto',inicio:''}};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -528,8 +526,8 @@ function cobertura(lista,extra){
 // ---------- armazenamento ----------
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
-const APP_VER='2026-12-02.40h';
-const NOVIDADES=['Todas as jornadas são de 40h. Nos dias com compensação (semana com sábado trabalhado), o expediente termina sempre às 18:30: 9h de trabalho, das 08:30 às 18:30 com 1h de intervalo.','Sábado trabalhado passa a ser sempre das 08h às 12h, para todos (inclusive 40h). As horas restantes da semana são divididas igualmente nos dias úteis: em 40h, 9h por dia.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana". A semana vai de domingo a sábado.','Troca de folga pedida pelo colaborador agora precisa do aceite do colega antes de ir para a liderança. Os pedidos para você aceitar aparecem na aba Solicitações.','Início da escala configurável: terça 15/12/2026 ou segunda 14/12/2026 (início da semana), na aba Mensal.','Troca de folga só com colega do mesmo setor e do mesmo horário, dentro da mesma semana: os dois trocam as folgas e a cobertura do setor não muda.','Equipes que trabalham no sábado passam a ter meio sábado (08h às 12h) como padrão; as horas restantes são divididas igualmente nos dias úteis.','Perfis de acesso: Administrador vê e edita todos os setores; Liderança vê e edita só os setores que lidera; os demais usuários veem os próprios dados e a escala mensal da equipe.','Usuários podem sugerir outro dia de folga tocando no dia na aba Mensal. A troca só vale depois que a liderança do setor aprovar na aba Solicitações.','Correção: ao fechar o sábado de um setor, todos do setor passam a trabalhar de segunda a sexta (8h24 por dia), sem rodízio. Ao reabrir, as folgas e o rodízio anteriores voltam.','Só continua escalado no sábado quem estiver marcado como "Trabalha no sábado: Sim"; essas pessoas aparecem com o alerta "Setor não abre sábado".'];
+const APP_VER='2026-12-02.abas';
+const NOVIDADES=['Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
 let USER=null, ME=null, RO=false, HIST=null, HIST_LOADING=false, NOMES={}, marcadorOk=false, carregado=false;
@@ -642,7 +640,7 @@ function aplicarRO(){
   $('painel').querySelectorAll(sel).forEach(x=>{x.disabled=true});
   $('painel').querySelectorAll('td[data-c]').forEach(x=>{x.removeAttribute('data-c');x.removeAttribute('title')});
   if(ROLE==='user'){ if(!$('painel').querySelector('.ro-aviso')) $('painel').insertAdjacentHTML('afterbegin','<p class="ro-aviso">Perfil Usuário: você vê os seus dados e a escala mensal da sua equipe. Para trocar a folga com um colega do mesmo setor e horário, abra a aba Mensal e toque no dia desejado na sua linha. A troca vale só para aquela semana e depois que a liderança aprovar.</p>'); return }
-  if(!$('painel').querySelector('.ro-aviso')) $('painel').insertAdjacentHTML('afterbegin',store&&store.kind==='graph'?'<p class="ro-aviso">Você tem permissão só de leitura na planilha. Para alterar a escala, peça acesso de edição à planilha a quem cuida da escala.</p>':'<p class="ro-aviso">Você tem acesso somente de visualização. Para alterar a escala, peça acesso de edição a quem compartilhou.</p>');
+  if(!$('painel').querySelector('.ro-aviso')) $('painel').insertAdjacentHTML('afterbegin',store&&store.kind==='graph'?'<p class="ro-aviso">Você tem permissão só de leitura no sistema. Para alterar a escala, peça acesso de edição ao administrador.</p>':'<p class="ro-aviso">Você tem acesso somente de visualização. Para alterar a escala, peça acesso de edição a quem compartilhou.</p>');
 }
 function lsGet(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def}catch(e){return def}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -705,7 +703,7 @@ const gSerial=t=>t/864e5+25569;
 const REF0=Date.UTC(2026,11,14);
 async function gLer(avisar){
   const [pr,se,co,tr,pf]=await Promise.all([gVal('Parametros','A1:B13'),gVal('Setores','A1:B41'),gVal('Colaboradores','A1:W201'),gVal('Trocas','A1:D500'),gVal('Perfis','A1:C101')]);
-  if(!pr||!se||!co) throw new Error('A planilha não tem as abas Parametros, Setores e Colaboradores.');
+  if(!pr||!se||!co) throw new Error('A base de dados do sistema está incompleta (faltam Parametros, Setores ou Colaboradores).');
   const par=t=>{const r=pr.find(x=>norm(x[0]).startsWith(norm(t)));return r?r[1]:''};
   const ent=gMin(par('Entrada padrão')),ab=gMin(par('Clínica abre')),fe=gMin(par('Clínica fecha'));
   params=Object.assign({},params,{semanal:LIMITE,intervalo:Number(par('Intervalo'))||0,sabado:Number(par('Meio sábado'))||4,
@@ -724,9 +722,9 @@ async function gLer(avisar){
   lerPerfis(pf); calcPerfil();
   render();
   if(!PERFIS_ABA&&!SEED_TENT&&ROLE==='admin'&&PODE_EDITAR_PLANILHA){SEED_TENT=true; gGravarPerfis(PERFIS).then(()=>registrar('Perfis de acesso','Aba Perfis criada com os perfis iniciais')).catch(()=>{})}
-  if(avisar&&antes.length){const vis=c=>podeVerSetor(c.setor); const m=diffListas(antes.filter(vis),colabs.filter(vis)); if(m.length) aviso('A escala foi atualizada na planilha'+(ITEM&&ITEM.quem?' por '+ITEM.quem:''),m)}
+  if(avisar&&antes.length){const vis=c=>podeVerSetor(c.setor); const m=diffListas(antes.filter(vis),colabs.filter(vis)); if(m.length) aviso('A escala foi atualizada no sistema'+(ITEM&&ITEM.quem?' por '+ITEM.quem:''),m)}
 }
-function sujo(k){if(RO)return; SUJO.add(k); clearTimeout(FLUSH_T); FLUSH_T=setTimeout(gGravar,800); $('plInfo').textContent='Salvando na planilha…'}
+function sujo(k){if(RO)return; SUJO.add(k); clearTimeout(FLUSH_T); FLUSH_T=setTimeout(gGravar,800); $('plInfo').textContent='Salvando no sistema…'}
 function souEu(nome){const a=CONTA&&(CONTA.name||'');return !!nome&&!!a&&norm(nome)===norm(a)}
 async function gGravar(){
   if(GRAVANDO){FLUSH_T=setTimeout(gGravar,800);return}
@@ -734,13 +732,13 @@ async function gGravar(){
   try{
     const it=await gItem();
     if(it.mod!==ITEM.mod&&!souEu(it.quem)){ HQ=[]; ITEM.mod=it.mod; ITEM.quem=it.quem; await gLer(false); plInfo();
-      aviso('Sua alteração não foi gravada',[`A planilha foi alterada por ${it.quem||'outra pessoa'} enquanto você editava.`,'O painel foi recarregado com a versão mais recente. Refaça a sua alteração.']); GRAVANDO=false; return }
+      aviso('Sua alteração não foi gravada',[`A escala foi alterada no sistema por ${it.quem||'outra pessoa'} enquanto você editava.`,'O painel foi recarregado com a versão mais recente. Refaça a sua alteração.']); GRAVANDO=false; return }
     if(ks.has('setores')||ks.has('colabs')){
-      const vals=SETORES.map(x=>[x.nome,x.sab?'Sim':'Não']); if(vals.length>40) throw new Error('Limite de 40 setores na planilha.');
+      const vals=SETORES.map(x=>[x.nome,x.sab?'Sim':'Não']); if(vals.length>40) throw new Error('Limite de 40 setores no sistema.');
       while(vals.length<40) vals.push(['','']); await g('PATCH',rng('Setores','A2:B41'),{values:vals});
       const ef=new Map(resolver(colabs).map(c=>[c.id,c]));
       colabs.forEach(c=>{if(!(c.folga>=0)){const e=ef.get(c.id); c.folga=e?e.folga:5; c.rodizio=true}});
-      const L=colabs.slice(); if(L.length>200) throw new Error('Limite de 200 colaboradores na planilha.');
+      const L=colabs.slice(); if(L.length>200) throw new Error('Limite de 200 colaboradores no sistema.');
       const JR={int:'Integral',meio:'Meio sábado','40':'40h'}, TSR={sim:'Sim',nao:'Não'};
       const A=L.map(c=>[c.nome,nomeSetor(c.setor),DIAS[c.folga]||'',JR[c.sabado]||'Integral',c.inicio?gFrac(c.inicio):'',c.rodizio?'Sim':'Não']);
       const V=[['Trabalha sábado (painel)','E-mail']].concat(L.map(c=>[TSR[c.trabSab]||'',c.email||'']));
@@ -748,7 +746,7 @@ async function gGravar(){
       await g('PATCH',rng('Colaboradores','A2:F201'),{values:A});
       await g('PATCH',rng('Colaboradores','V1:W201'),{values:V});
       const T=[]; L.forEach(c=>Object.keys(c.trocas||{}).forEach(w=>{const d=c.trocas[w]; if(d==null) return; T.push([c.nome,gSerial(REF0+Number(w)*7*864e5),DIAS[d],(c.trocaCom||{})[w]||''])}));
-      if(T.length>499) throw new Error('Limite de 499 trocas na planilha.');
+      if(T.length>499) throw new Error('Limite de 499 trocas no sistema.');
       while(T.length<499) T.push(['','','','']); await g('PATCH',rng('Trocas','D1'),{values:[['Troca com']]}); await g('PATCH',rng('Trocas','A2:D500'),{values:T});
     }
     if(ks.has('params')){
@@ -762,21 +760,21 @@ async function gGravar(){
       catch(e){ if(e.status!==404) throw e; await g('POST',`${wbp()}/worksheets/add`,{name:'Historico'}); await g('PATCH',rng('Historico','A1:D1'),{values:[['Data e hora','Quem','Ação','Detalhe']]}); n=1 }
       await g('PATCH',rng('Historico',`A${n+1}:D${n+fila.length}`),{values:fila});
     }
-    const it2=await gItem(); ITEM.mod=it2.mod; ITEM.quem=it2.quem; if(!SUJO.size&&!editando()) await gLer(false); plInfo(); toast('Salvo na planilha.');
-  }catch(e){ ks.forEach(k=>SUJO.add(k)); $('plInfo').textContent='Não salvo'; aviso('Não foi possível salvar na planilha',[e.message,'As alterações continuam na tela. Toque em "Atualizar" para descartar ou tente de novo em instantes.']); }
+    const it2=await gItem(); ITEM.mod=it2.mod; ITEM.quem=it2.quem; if(!SUJO.size&&!editando()) await gLer(false); plInfo(); toast('Salvo no sistema.');
+  }catch(e){ ks.forEach(k=>SUJO.add(k)); $('plInfo').textContent='Não salvo'; aviso('Não foi possível salvar no sistema',[e.message,'As alterações continuam na tela. Toque em "Atualizar" para descartar ou tente de novo em instantes.']); }
   GRAVANDO=false;
 }
 async function gLerHist(){
   const v=await gVal('Historico','A1:D3000'); if(!v) return [];
   return v.slice(1).filter(r=>r[0]!=='').map((r,i)=>{const m=String(r[0]).match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/);const ts=m?new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5]).getTime():i;return {ts,autor:r[1],acao:r[2],detalhe:r[3]}});
 }
-function plInfo(){$('plInfo').textContent=ITEM&&ITEM.mod?'Planilha atualizada em '+new Date(ITEM.mod).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(ITEM.quem?' por '+ITEM.quem:'')+(RO?' · somente leitura':''):'Lendo da planilha'}
+function plInfo(){$('plInfo').textContent=ITEM&&ITEM.mod?'Sistema atualizado em '+new Date(ITEM.mod).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(ITEM.quem?' por '+ITEM.quem:'')+(RO?' · somente leitura':''):'Carregando o sistema'}
 function telaLogin(msg){
   $('painel').innerHTML=`<h2>Entrar</h2><p>Use sua conta Microsoft da clínica para abrir a escala.</p>${msg?`<p class="ro-aviso">${esc(msg)}</p>`:''}<p><button class="btn" id="gEntrar">Entrar com Microsoft</button></p>`;
   $('gEntrar').onclick=()=>MSALI.loginRedirect({scopes:ESCOPOS});
 }
 async function useGraph(){
-  store={kind:'graph'}; ROLE='user'; aplicarPerfilUI();
+  store={kind:'graph'}; ROLE='user'; aplicarPerfilUI(); $('storeInfo').textContent='Dados salvos no sistema.';
   document.querySelector('main .grid').classList.add('wide');
   try{
     MSALI=new msal.PublicClientApplication({auth:{clientId:CFG.clientId,authority:'https://login.microsoftonline.com/'+CFG.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
@@ -788,13 +786,13 @@ async function useGraph(){
     const it=await gItem(); ITEM.mod=it.mod; ITEM.quem=it.quem;
     try{const sid=await g('POST',wbp()+'/createSession',{persistChanges:true}); PODE_EDITAR=true; try{await fetch('https://graph.microsoft.com/v1.0'+wbp()+'/closeSession',{method:'POST',headers:{Authorization:'Bearer '+await gToken(),'workbook-session-id':sid.id}})}catch(_){}}catch(e){PODE_EDITAR=false}
     RO=!PODE_EDITAR; PODE_EDITAR_PLANILHA=PODE_EDITAR;
-    $('plAbrir').href=ITEM.webUrl; $('plAbrir').hidden=false; $('plAtual').hidden=false;
+    $('plAtual').hidden=false;
     $('plAtual').onclick=async()=>{try{const m=await gItem(); if(m.mod===ITEM.mod&&!SUJO.size){toast('Nenhuma alteração desde a última leitura.');return} ITEM.mod=m.mod;ITEM.quem=m.quem; SUJO.clear(); await gLer(true); plInfo()}catch(e){toast(e.message)}};
     await gLer(false); plInfo(); posCarga(); carregarSol().then(()=>{render(); const a=aguardandoMeuAceite(); if(a.length) aviso('Pedido de troca de folga para você',a.map(s=>`${s.colab} quer trocar: você folga ${DIAS_L[s.atual]||'?'} e ${s.colab} folga ${DIAS_L[s.dia]} ${f2d(diaSol(s))}. Responda na aba Solicitações.`))});
     setInterval(async()=>{ if(GRAVANDO||SUJO.size||editando()) return; try{const antes=JSON.stringify(SOL); await carregarSol(); if(JSON.stringify(SOL)!==antes&&!editando()) render()}catch(e){} try{const m=await gItem(); if(m.mod!==ITEM.mod){ITEM.mod=m.mod;ITEM.quem=m.quem; await gLer(!souEu(m.quem)); plInfo()}}catch(e){} },VERIFICAR_SEG*1000);
   }catch(e){
-    const msg=e.status===404||e.status===400?'Planilha não encontrada no endereço configurado.':(e.status===403||e.status===401)?'Sua conta não tem permissão para abrir a planilha. Peça acesso a quem cuida da escala.':e.message;
-    $('painel').innerHTML=`<h2>Não foi possível abrir a planilha</h2><p class="ro-aviso">${esc(msg)}</p><p class="note">Planilha configurada: ${esc(decodeURIComponent(CFG.planilha))}</p>`;
+    const msg=e.status===404||e.status===400?'Base de dados do sistema não encontrada.':(e.status===403||e.status===401)?'Sua conta não tem permissão para abrir o sistema. Peça acesso ao administrador.':e.message;
+    $('painel').innerHTML=`<h2>Não foi possível abrir o sistema</h2><p class="ro-aviso">${esc(msg)}</p>`;
   }
 }
 async function initStore(){
@@ -1036,7 +1034,7 @@ $('bSeed').addEventListener('click',async()=>{
 // ---------- filtros ----------
 document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.view=b.dataset.view;render()});
 $('fSetor').addEventListener('change',e=>{st.setor=e.target.value;st.colab='';render()});
-$('fColab').addEventListener('change',e=>{st.colab=e.target.value;if(st.colab)st.view='individual';render()});
+$('fColab').addEventListener('change',e=>{st.colab=e.target.value;render()});
 
 function escopo(){
   if(st.view==='individual'){
@@ -1071,7 +1069,7 @@ function renderLista(){
     const j=jornada(c);
     const comp=compTxt(c)?` · ${compTxt(c)}`:'';
     return `<li><div><div class="nm">${esc(c.nome)}</div><div class="meta">${esc(SMAP[c.setor]?.nome||c.setor)} · folga ${DIAS[c.folga]}${c.folgaAuto?' (auto)':''}${comp}${c.inviavel?' · abaixo de 50%':''} · ${dur(j.total)}</div></div>
-    <div class="row"><button class="btn ghost small" data-act="ver" data-id="${c.id}">Ver</button><button class="btn ghost small" data-act="edit" data-id="${c.id}">Editar</button><button class="btn ghost small" data-act="del" data-id="${c.id}" aria-label="Remover ${esc(c.nome)}">Remover</button></div></li>`;
+    <div class="row"><button class="btn ghost small" data-act="edit" data-id="${c.id}">Editar</button><button class="btn ghost small" data-act="del" data-id="${c.id}" aria-label="Remover ${esc(c.nome)}">Remover</button></div></li>`;
   }).join('');
 }
 $('lista').addEventListener('click',async e=>{
@@ -1304,7 +1302,7 @@ function viewLista(){
     <td><select class="tsSel" data-id="${c.id}" aria-label="Sábado de ${esc(c.nome)}">${tsOpts(c.trabSab||'auto')}</select></td>
     <td class="c"><b>${dur(j.total)}</b><div class="sm">${u?clock(u.ini)+' às '+clock(u.fim):''}${sb.trab?'<br>sáb '+clock(sb.ini)+' às '+clock(sb.fim):''}</div></td>
     <td>${tags(j.alertas)}</td>
-    <td><div class="row" style="flex-wrap:nowrap"><button class="btn ghost small" data-lact="ver" data-id="${c.id}">Ver</button><button class="btn ghost small" data-lact="del" data-id="${c.id}" aria-label="Remover ${esc(c.nome)}">Remover</button></div></td></tr>`}).join('');
+    <td><div class="row" style="flex-wrap:nowrap"><button class="btn ghost small" data-lact="del" data-id="${c.id}" aria-label="Remover ${esc(c.nome)}">Remover</button></div></td></tr>`}).join('');
   return `<h2>Colaboradores</h2>
   <div class="bulk" role="search"><label class="lbl" for="lBusca" style="width:auto">Buscar</label><input type="search" id="lBusca" value="${esc(st.busca)}" placeholder="Nome do colaborador" style="flex:1 1 220px">
   <span class="tag">${L.length} de ${(st.setor?EF.filter(c=>c.setor===st.setor):EF).length}</span><button class="btn small" data-lnovo>Lançar novo</button></div>
@@ -1319,7 +1317,7 @@ $('painel').addEventListener('input',e=>{
 $('painel').addEventListener('click',async e=>{
   if(e.target.closest('button[data-hreload]')){HIST=null;render();return}
   if(e.target.closest('button[data-hxlsx]')){
-    if(typeof XLSX==='undefined'){toast('O gerador de planilhas não carregou.');return}
+    if(typeof XLSX==='undefined'){toast('O gerador de Excel não carregou.');return}
     const a=[['Data e hora','Quem','Ação','Detalhe']].concat((HIST||[]).map(h=>[fmtData(h.ts),autorTxt(h.autor),h.acao,h.detalhe]));
     const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(a); ws['!cols']=[{wch:17},{wch:28},{wch:22},{wch:90}];
     XLSX.utils.book_append_sheet(wb,ws,'Histórico'); await salvarWb(wb,'historico-escala-5x2.xlsx');
@@ -1340,7 +1338,7 @@ $('painel').addEventListener('change',async e=>{
   try{await salvarColab(d,raw.id);toast(t.classList.contains('nomeSel')?'Nome atualizado.':'Setor atualizado.')}catch(err){toast('Não foi possível salvar.');render()}
 });
 $('painel').addEventListener('click',async e=>{
-  if(e.target.closest('button[data-lnovo]')){st.view='geral';resetForm();render();$('iNome').focus();return}
+  if(e.target.closest('button[data-lnovo]')){resetForm();$('iNome').focus();$('formTitle').scrollIntoView({behavior:'smooth',block:'start'});return}
   const b=e.target.closest('button[data-lact]'); if(!b) return;
   const c=colabs.find(x=>x.id===b.dataset.id); if(!c) return;
   if(b.dataset.lact==='ver'){st.view='individual';st.colab=c.id;render();window.scrollTo({top:0,behavior:'smooth'});return}
@@ -1348,6 +1346,7 @@ $('painel').addEventListener('click',async e=>{
     try{await removerColab(c.id);toast('Colaborador removido.');if(st.colab===c.id)st.colab=''}catch(err){toast('Não foi possível remover.')}}
 });
 function viewMensal(){
+  if(ROLE==='user'&&!MEU_ID) return `<h2>Escala mensal</h2><p class="empty">Seu e-mail (${esc(emailsConta()[0]||'')}) não está vinculado a nenhum colaborador da escala. Peça à sua liderança para preencher o seu e-mail na aba Colaboradores.</p>`;
   const L=ordenar(st.setor?EF.filter(c=>c.setor===st.setor):EF);
   const {dias,cel}=montarMes(L);
   const head=`<tr><th class="stick">Colaborador</th>${dias.map(d=>`<th class="c md${d.dow>=5?' fds':''}${d.fer?' fer':''}"${d.fer?` title="${esc(d.fer)}"`:''}>${DIAS[d.dow]}<br>${d.dia}</th>`).join('')}</tr>`;
@@ -1486,7 +1485,7 @@ let DL=null;
 function exportHTML(){
   const alvo=st.view==='mensal'?`mensal${st.setor?' do setor':''}`:st.view==='individual'?'deste colaborador':st.view==='equipe'?'desta equipe':st.setor?'do setor filtrado':'completa';
   return `<div class="bulk" role="group" aria-label="Compartilhar escala"><span class="lbl">Salvar e enviar a escala ${alvo}</span>
-  <button class="btn small" data-exp="xlsx">Baixar planilha</button><button class="btn ghost small" data-exp="txt">Texto para WhatsApp e e-mail</button></div>`;
+  <button class="btn small" data-exp="xlsx">Baixar Excel</button><button class="btn ghost small" data-exp="txt">Texto para WhatsApp e e-mail</button></div>`;
 }
 function listaExport(){
   if(st.view==='mensal') return st.setor?EF.filter(c=>c.setor===st.setor):EF;
@@ -1513,7 +1512,7 @@ async function salvarWb(wb,fn){
   catch(e){ if(e&&e.code==='rate_limited') toast('Já existe um download aguardando confirmação.'); else if(e&&e.code!=='declined') toast('Não foi possível baixar.') }
 }
 async function baixarMesXlsx(lista){
-  if(typeof XLSX==='undefined'){toast('O gerador de planilhas não carregou. Recarregue a página.');return}
+  if(typeof XLSX==='undefined'){toast('O gerador de Excel não carregou. Recarregue a página.');return}
   const L=ordenar(lista); const {dias,cel}=montarMes(L);
   const a=[['Setor','Colaborador'].concat(dias.map(d=>`${DIAS[d.dow]} ${String(d.dia).padStart(2,'0')}${d.fer?' (feriado)':''}`))].concat(L.map(c=>[nomeSetor(c.setor),c.nome].concat(dias.map(d=>{const x=cel(c,d);return d.t<VIG?'':x.plain}))));
   const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(a); ws['!cols']=[{wch:22},{wch:28}].concat(dias.map(()=>({wch:15})));
@@ -1521,7 +1520,7 @@ async function baixarMesXlsx(lista){
   await salvarWb(wb,'escala-'+st.mes+(st.setor?'-'+norm(nomeSetor(st.setor)).slice(0,30):'')+'.xlsx');
 }
 async function baixarXlsx(lista){
-  if(typeof XLSX==='undefined'){toast('O gerador de planilhas não carregou. Recarregue a página.');return}
+  if(typeof XLSX==='undefined'){toast('O gerador de Excel não carregou. Recarregue a página.');return}
   const L=ordenar(lista);
   const a=[['Setor','Colaborador','Folga','Jornada','Seg','Ter','Qua','Qui','Sex','Sáb','Dom','Total semanal']].concat(L.map(c=>{const j=jornada(c);
     return [nomeSetor(c.setor),c.nome,DIAS_L[c.folga],compTxt(c)||'segunda a sexta'].concat(j.dias.map(x=>x.trab?clock(x.ini)+' às '+clock(x.fim):'Folga'),[dur(j.total)])}));
@@ -1568,10 +1567,10 @@ function render(){
   $('fColab').innerHTML=`<option value="">Colaborador</option>`+pool.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('');
   $('fColab').value=st.colab;
   if(st.view==='individual' && !st.colab && pool[0] && ROLE!=='user') st.colab=pool[0].id, $('fColab').value=st.colab;
-  document.querySelector('main .grid').classList.toggle('wide',RO||ROLE==='user'||(ROLE==='lider'&&!LIDER_SET.size)||['mensal','lista','hist','solic','perfis'].includes(st.view));
+  document.querySelector('main .grid').classList.toggle('wide',RO||ROLE==='user'||(ROLE==='lider'&&!LIDER_SET.size)||st.view!=='lista');
   renderCards(); renderLista(); renderSetores(); syncForm();
   const legend=`<p class="note">Folga automática: distribui as folgas da equipe de forma equilibrada, com no mínimo 50% presente em cada dia de operação; no empate, escolhe o dia com menos folgas na clínica toda. Jornada de ${params.semanal||LIMITE}h: quem folga no sábado divide as horas de segunda a sexta; quem trabalha no sábado escolhe Integral (horas iguais nos 5 dias, sábado incluído) ou Meio sábado com compensação (sábado com ${params.sabado}h e a outra metade compensada nos 4 dias úteis). Jornada de 40h: 8h em todos os dias trabalhados, sem compensação. Barras: <span class="tag ok">até 8h</span><span class="tag">acima de 8h</span><span class="tag">sábado</span> em escala até 10h. Dias acima de 8h usam a compensação da CCT SINDEESS 2026/2027 (cláusula 8.1, limite de 10h por dia), vigente até 31/03/2027.</p>`;
-  $('painel').innerHTML=st.view==='perfis'?viewPerfis():st.view==='solic'?viewSolic():st.view==='hist'?viewHist():st.view==='lista'?viewLista():st.view==='setores'?viewSetores():st.view==='mensal'?viewMensal():(st.view==='individual'?viewIndividual():st.view==='equipe'?viewEquipe():viewGeral())+legend;
+  $('painel').innerHTML=st.view==='perfis'?viewPerfis():st.view==='solic'?viewSolic():st.view==='hist'?viewHist():st.view==='lista'?viewLista():st.view==='setores'?viewSetores():viewMensal();
   aplicarRO();
 }
 
@@ -1584,7 +1583,7 @@ function render(){
 const normEmail=e=>String(e==null?'':e).trim().toLowerCase();
 const EMAIL_RE=/^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/;
 const ROTULO={admin:'Administrador',lider:'Liderança',user:'Usuário'};
-const VIEWS={admin:['geral','equipe','individual','lista','mensal','setores','hist','solic','perfis'],lider:['geral','equipe','individual','lista','mensal','solic'],user:['individual','mensal','solic']};
+const VIEWS={admin:['mensal','lista','setores','hist','solic','perfis'],lider:['mensal','lista','solic'],user:['mensal','solic']};
 function emailsConta(){const c=CONTA||{}, t=c.idTokenClaims||{};return [...new Set([c.username,t.preferred_username,t.email,t.upn].filter(Boolean).map(normEmail))]}
 const quemSou=()=>(CONTA&&(CONTA.name||CONTA.username))||'';
 function lerPerfis(pf){
@@ -1613,7 +1612,7 @@ function calcPerfil(){
   LIDER_SET=new Set(ROLE==='lider'?PERFIL.setores.map(n=>SETOR_IDX[norm(n)]).filter(id=>id&&SMAP[id]):[]);
   const me=acharMeu(em); MEU_ID=me?me.id:null;
   RO=!PODE_EDITAR_PLANILHA||ROLE==='user';
-  if(antes!==ROLE) st.view=ROLE==='user'?'mensal':'geral';
+  if(antes!==ROLE) st.view='mensal';
   fillSetorSelects();
 }
 function podeVerSetor(sid){
@@ -1627,12 +1626,12 @@ const setoresEdit=()=>ROLE==='admin'?SETORES:ROLE==='lider'?SETORES.filter(s=>LI
 function aplicarPerfilUI(){
   const gr=!!store&&store.kind==='graph';
   const ok=VIEWS[ROLE].filter(v=>gr||(v!=='solic'&&v!=='perfis'));
-  if(!ok.includes(st.view)) st.view=ROLE==='user'?'mensal':'geral';
+  if(!ok.includes(st.view)) st.view='mensal';
   document.querySelectorAll('.seg button').forEach(b=>{b.hidden=!ok.includes(b.dataset.view)});
   const n=gr?pendGerir().length+aguardandoMeuAceite().length:0;
   document.querySelector('.seg button[data-view="solic"]').textContent='Solicitações'+(n?` (${n})`:'');
   if(ROLE==='user'){const me=MEU_ID&&colabs.find(c=>c.id===MEU_ID); st.setor=me?me.setor:''}
-  $('fSetor').hidden=ROLE==='user'; $('fColab').hidden=ROLE==='user';
+  $('fSetor').hidden=ROLE==='user'; $('fColab').hidden=true;
   const esconde=ROLE==='admin'?'':'none';
   ['boxImp','boxParams','rowSeed','bNovoSetor'].forEach(id=>{$(id).style.display=esconde});
   const pi=$('perfilInfo');
@@ -1649,7 +1648,7 @@ async function gGravarPerfis(L){
   try{const it=await gItem(); ITEM.mod=it.mod; ITEM.quem=it.quem}catch(_){}
 }
 async function salvarPerfis(nova,log){
-  if(ROLE!=='admin'||RO){toast('Só administradores com edição na planilha alteram perfis.');render();return false}
+  if(ROLE!=='admin'||RO){toast('Só administradores com permissão de edição no sistema alteram perfis.');render();return false}
   if(!nova.some(p=>p.perfil==='admin')){toast('É preciso manter pelo menos um administrador.');render();return false}
   try{await gGravarPerfis(nova); PERFIS=nova; calcPerfil(); registrar('Perfis de acesso',log); toast('Perfis salvos.'); render(); return true}
   catch(e){toast('Não foi possível salvar os perfis. '+e.message); render(); return false}
@@ -1667,14 +1666,14 @@ function viewPerfis(){
     <td><button class="btn ghost small" data-pdel="${i}" aria-label="Remover ${esc(p.email)}">Remover</button></td></tr>`}).join('');
   return `<h2>Perfis de acesso</h2>
   <p class="note" style="margin-top:0"><b>Administrador</b>: vê, edita e exclui tudo, em todos os setores, e cadastra perfis. <b>Liderança</b>: vê e edita só os setores marcados e aprova as sugestões de folga desses setores. <b>Usuário</b> (qualquer e-mail fora desta lista): vê os próprios dados e a escala mensal da equipe, sem editar; pode sugerir outro dia de folga, que só vale depois da aprovação da liderança. O usuário é reconhecido pelo e-mail preenchido na aba Colaboradores.</p>
-  ${PERFIS_ABA?'':'<p class="ro-aviso">A aba "Perfis" ainda não existe na planilha. Valem os perfis iniciais abaixo. A aba é criada na primeira alteração feita aqui.</p>'}
+  ${PERFIS_ABA?'':'<p class="ro-aviso">O cadastro de perfis ainda não foi gravado no sistema. Valem os perfis iniciais abaixo; ele é gravado na primeira alteração feita aqui.</p>'}
   <div class="bulk" role="group" aria-label="Adicionar perfil"><span class="lbl">Adicionar e-mail</span>
   <input type="email" id="pfEmail" maxlength="120" placeholder="nome@clinicarejuvenesce.com.br" aria-label="E-mail" style="flex:1 1 240px">
   <select id="pfPerfil" aria-label="Perfil"><option value="lider"${st.pfPerfil!=='admin'?' selected':''}>Liderança</option><option value="admin"${st.pfPerfil==='admin'?' selected':''}>Administrador</option></select>
   <button class="btn small" id="pfAdd">Adicionar</button>
   ${st.pfPerfil==='admin'?'':`<div style="width:100%"><span class="lbl">Setores que lidera</span>${chk(st.pfNovo,'data-pnew')}</div>`}</div>
   <div class="scroll"><table class="tperfis"><thead><tr><th>E-mail</th><th>Perfil</th><th>Setores</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="empty">Nenhum perfil.</td></tr>'}</tbody></table></div>
-  <p class="note">As permissões valem dentro deste painel. Quem tem permissão de edição na planilha pelo SharePoint consegue alterá-la direto no Excel, inclusive esta lista. Deixe edição na planilha só para administradores e lideranças.</p>`;
+  <p class="note">As permissões valem dentro deste painel. Os dados do sistema ficam em um arquivo no SharePoint: quem tem permissão de edição nesse arquivo consegue alterá-lo direto, inclusive esta lista. Deixe essa permissão só para administradores e lideranças.</p>`;
 }
 $('painel').addEventListener('change',async e=>{
   const t=e.target;
@@ -1795,7 +1794,7 @@ function impactoSol(s){
 }
 const stTag=s=>`<span class="tag ${s.status==='aprovada'?'ok':s.status==='recusada'?'bad':s.status==='pendente'||s.status==='aguardando'?'warn':''}">${s.status==='pendente'?'Aguardando liderança':SOL_ST[s.status]||esc(s.status)}</span>`+(s.aceite?`<br><span class="sm">${esc(s.aceite)}</span>`:'');
 function viewSolic(){
-  if(!store||store.kind!=='graph') return '<h2>Solicitações de folga</h2><p class="empty">Disponível somente com a planilha conectada.</p>';
+  if(!store||store.kind!=='graph') return '<h2>Solicitações de folga</h2><p class="empty">Disponível somente com o sistema conectado.</p>';
   if(SOL===null){carregarSol().then(()=>{if(st.view==='solic')render()}); return '<h2>Solicitações de folga</h2><p class="empty">Carregando…</p>'}
   const ord=a=>a.slice().sort((x,y)=>y.ts-x.ts);
   const dec=s=>s.decPor?`<br><span class="sm">${esc(s.decPor)} · ${esc(s.decEm)}</span>`:'';
@@ -1896,7 +1895,7 @@ $('fgBtns').addEventListener('click',async e=>{
   const s={id:'s'+Date.now()+'-'+Math.random().toString(36).slice(2,6),ts:Date.now(),solicitante:emailsConta()[0]||'',colab:c.nome,setor:nomeSetor(c.setor),tipo:'semana',w:rqCtx.w,dia:rqCtx.dow,atual:r.fa,par:p.nome,obs:obs.trim().slice(0,300),status:'aguardando'};
   b.disabled=true;
   try{await novaSol(s); dlg.close(); toast(`Pedido enviado para ${p.nome} aceitar. Depois do aceite, vai para a liderança.`); render()}
-  catch(err){toast(err.status===403||err.status===401?'Sua conta não tem permissão para registrar pedidos na planilha. Fale com o administrador.':'Não foi possível enviar. '+err.message); b.disabled=false}
+  catch(err){toast(err.status===403||err.status===401?'Sua conta não tem permissão para registrar pedidos no sistema. Fale com o administrador.':'Não foi possível enviar. '+err.message); b.disabled=false}
 });
 
 // ---------- importação ----------
@@ -1961,7 +1960,7 @@ function validar(found){
     const chave=norm(nome)+'|'+setor;
     let ignorar=false;
     if(!erros.length){
-      if(vistos.has(chave)) erros.push('repetido na planilha');
+      if(vistos.has(chave)) erros.push('repetido no arquivo');
       else if(existentes.has(chave)){avisos.push('já lançado, será ignorado');ignorar=true}
       vistos.add(chave);
     }
@@ -1988,20 +1987,20 @@ function renderImp(){
   if(nv.length) h+=`<br>Setores novos a criar: ${nv.map(k=>esc(imp.novos[k].nome)+(imp.novos[k].sab?' (abre sábado)':' (seg a sex)')).join(', ')}`;
   const itens=[...err.map(r=>`<li class="e">Linha ${r.linha}${r.nome?' ('+esc(r.nome)+')':''}: ${esc(r.erros.join('; '))}</li>`),...av.map(r=>`<li class="w">Linha ${r.linha} (${esc(r.nome)}): ${esc(r.avisos.join('; '))}</li>`),...ign.map(r=>`<li>Linha ${r.linha} (${esc(r.nome)}): já lançado, será ignorado</li>`),...imp.cob.map(x=>`<li class="w">${esc((SMAP[x.sid]||imp.novos[x.sid]||{nome:x.sid}).nome)}: ${DIAS_L[x.d]} com ${x.p} de ${x.n} presentes (mínimo ${x.min}) após importar</li>`)];
   if(itens.length) h+=`<ul>${itens.join('')}</ul>`;
-  if(err.length) h+=`<div style="margin-top:6px">Linhas com erro não são importadas. Corrija na planilha e envie de novo, ou importe só as válidas.</div>`;
+  if(err.length) h+=`<div style="margin-top:6px">Linhas com erro não são importadas. Corrija no arquivo e envie de novo, ou importe só as válidas.</div>`;
   box.innerHTML=`<div class="imp-res">${h}</div>`;
   $('bImportar').disabled=!ok.length;
   $('bImportar').textContent=ok.length?`Importar ${ok.length}`:'Importar';
 }
 $('iArq').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f) return;
-  if(typeof XLSX==='undefined'){toast('O leitor de planilhas não carregou. Recarregue a página.');return}
+  if(typeof XLSX==='undefined'){toast('O leitor de Excel não carregou. Recarregue a página.');return}
   const csv=/\.csv$/i.test(f.name); const rd=new FileReader();
   rd.onload=()=>{
     try{
       const wb=csv?XLSX.read(rd.result,{type:'string'}):XLSX.read(new Uint8Array(rd.result),{type:'array'});
       const found=lerPlanilha(wb);
-      if(!found){imp={rows:[]};$('impPrev').innerHTML='<div class="imp-res"><span class="e">Não encontrei as colunas Nome e Setor. Use a planilha modelo.</span></div>';$('bImportar').disabled=true;return}
+      if(!found){imp={rows:[]};$('impPrev').innerHTML='<div class="imp-res"><span class="e">Não encontrei as colunas Nome e Setor. Use o modelo em Excel.</span></div>';$('bImportar').disabled=true;return}
       imp={found,arquivo:f.name,rows:[]}; renderImp();
     }catch(err){$('impPrev').innerHTML='<div class="imp-res"><span class="e">Não foi possível ler o arquivo. Salve como .xlsx ou .csv e tente de novo.</span></div>';$('bImportar').disabled=true}
   };
@@ -2033,7 +2032,7 @@ $('bImportar').addEventListener('click',async()=>{
   btn.addEventListener('click',async()=>{
     const bin=atob(MODELO_B64); const bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
     try{await dl.save({filename:'modelo-importacao-escala.xlsx',data:bytes})}
-    catch(e){ if(e&&e.code==='rate_limited') toast('Já existe um download aguardando confirmação.'); else if(e&&e.code!=='declined') toast('Download indisponível aqui. Use a planilha enviada no chat.') }
+    catch(e){ if(e&&e.code==='rate_limited') toast('Já existe um download aguardando confirmação.'); else if(e&&e.code!=='declined') toast('Download indisponível aqui.') }
   });
 })();
 
