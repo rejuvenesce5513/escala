@@ -527,8 +527,8 @@ function cobertura(lista,extra){
 // ---------- armazenamento ----------
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
-const APP_VER='2026-12-02.aceite';
-const NOVIDADES=['Troca de folga pedida pelo colaborador agora precisa do aceite do colega antes de ir para a liderança. Os pedidos para você aceitar aparecem na aba Solicitações.','Início da escala configurável: terça 15/12/2026 ou segunda 14/12/2026 (início da semana), na aba Mensal.','Troca de folga só com colega do mesmo setor e do mesmo horário, dentro da mesma semana: os dois trocam as folgas e a cobertura do setor não muda.','Equipes que trabalham no sábado passam a ter meio sábado (08h às 12h) como padrão; as horas restantes são divididas igualmente nos dias úteis.','Perfis de acesso: Administrador vê e edita todos os setores; Liderança vê e edita só os setores que lidera; os demais usuários veem os próprios dados e a escala mensal da equipe.','Usuários podem sugerir outro dia de folga tocando no dia na aba Mensal. A troca só vale depois que a liderança do setor aprovar na aba Solicitações.','Correção: ao fechar o sábado de um setor, todos do setor passam a trabalhar de segunda a sexta (8h24 por dia), sem rodízio. Ao reabrir, as folgas e o rodízio anteriores voltam.','Só continua escalado no sábado quem estiver marcado como "Trabalha no sábado: Sim"; essas pessoas aparecem com o alerta "Setor não abre sábado".'];
+const APP_VER='2026-12-02.meiosab';
+const NOVIDADES=['Meio sábado (08h às 12h) por setor: na aba Setores, coluna "Jornada do sábado". A liderança também aplica nos próprios setores pela aba Geral.','Troca de folga pedida pelo colaborador agora precisa do aceite do colega antes de ir para a liderança. Os pedidos para você aceitar aparecem na aba Solicitações.','Início da escala configurável: terça 15/12/2026 ou segunda 14/12/2026 (início da semana), na aba Mensal.','Troca de folga só com colega do mesmo setor e do mesmo horário, dentro da mesma semana: os dois trocam as folgas e a cobertura do setor não muda.','Equipes que trabalham no sábado passam a ter meio sábado (08h às 12h) como padrão; as horas restantes são divididas igualmente nos dias úteis.','Perfis de acesso: Administrador vê e edita todos os setores; Liderança vê e edita só os setores que lidera; os demais usuários veem os próprios dados e a escala mensal da equipe.','Usuários podem sugerir outro dia de folga tocando no dia na aba Mensal. A troca só vale depois que a liderança do setor aprovar na aba Solicitações.','Correção: ao fechar o sábado de um setor, todos do setor passam a trabalhar de segunda a sexta (8h24 por dia), sem rodízio. Ao reabrir, as folgas e o rodízio anteriores voltam.','Só continua escalado no sábado quem estiver marcado como "Trabalha no sábado: Sim"; essas pessoas aparecem com o alerta "Setor não abre sábado".'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
 let USER=null, ME=null, RO=false, HIST=null, HIST_LOADING=false, NOMES={}, marcadorOk=false, carregado=false;
@@ -637,7 +637,7 @@ async function posCarga(){
 }
 function aplicarRO(){
   if(!RO) return;
-  const sel='.fgSel,.iniSel,.compSel,.tsSel,.setSel,.nomeSel,.emailSel,.pfSel,.pfSet,#pfEmail,#pfPerfil,#pfAdd,[data-pnew],[data-pdel],[data-sdec],.sRen,#sNome,#sSab,#sCriar,#bkModo,#bkAlvo,#mRod,#mVig,[data-meiotodos],[data-setsab],[data-sabtodos],[data-sdel],[data-srest],[data-autoall],[data-add],[data-bulk],[data-lnovo],[data-lact="del"]';
+  const sel='.fgSel,.iniSel,.compSel,.tsSel,.setSel,.nomeSel,.emailSel,.pfSel,.pfSet,#pfEmail,#pfPerfil,#pfAdd,[data-pnew],[data-pdel],[data-sdec],.sRen,#sNome,#sSab,#sCriar,#bkModo,#bkAlvo,#mRod,#mVig,[data-meiotodos],[data-meioset],[data-setsab],[data-sabtodos],[data-sdel],[data-srest],[data-autoall],[data-add],[data-bulk],[data-lnovo],[data-lact="del"]';
   $('painel').querySelectorAll(sel).forEach(x=>{x.disabled=true});
   $('painel').querySelectorAll('td[data-c]').forEach(x=>{x.removeAttribute('data-c');x.removeAttribute('title')});
   if(ROLE==='user'){ if(!$('painel').querySelector('.ro-aviso')) $('painel').insertAdjacentHTML('afterbegin','<p class="ro-aviso">Perfil Usuário: você vê os seus dados e a escala mensal da sua equipe. Para trocar a folga com um colega do mesmo setor e horário, abra a aba Mensal e toque no dia desejado na sua linha. A troca vale só para aquela semana e depois que a liderança aprovar.</p>'); return }
@@ -881,6 +881,7 @@ function viewSetores(){
     return `<tr><td><input type="text" class="sRen" data-id="${s.id}" value="${esc(s.nome)}" maxlength="60" aria-label="Nome do setor ${esc(s.nome)}"></td>
     <td class="c">${s.custom?'Criado':'Padrão'}</td><td class="c">${n}</td>
     <td class="c"><button class="btn ghost small" data-setsab="${s.id}" aria-pressed="${s.sab}">${s.sab?'Aberto':'Fechado'}</button></td>
+    <td class="c">${jornadaSabCel(s)}</td>
     <td class="c"><button class="btn ghost small" data-sdel="${s.id}"${n?' disabled title="Remova ou mude os colaboradores antes"':''}>Remover</button></td></tr>`}).join('');
   const rem=REMOVIDOS.length?`<h3>Setores padrão removidos</h3><div class="row">${REMOVIDOS.map(b=>`<button class="btn ghost small" data-srest="${b.id}">Restaurar ${esc(b.nome)}</button>`).join('')}</div>`:'';
   return `<h2>Setores</h2>
@@ -888,7 +889,9 @@ function viewSetores(){
   <input type="text" id="sNome" maxlength="60" placeholder="Ex.: Marketing" aria-label="Nome do novo setor" style="flex:1 1 180px">
   <label class="chk" style="margin:0"><input type="checkbox" id="sSab"${novoSab?' checked':''}> Trabalha no sábado</label>
   <button class="btn small" id="sCriar">Criar setor</button></div>
-  <div class="scroll"><table style="min-width:540px"><thead><tr><th>Nome</th><th class="c">Origem</th><th class="c">Colaboradores</th><th class="c">Sábado</th><th class="c">Ações</th></tr></thead><tbody>${linhas}</tbody></table></div>
+  <div class="bulk" role="group" aria-label="Meio sábado"><span class="lbl">Meio sábado: sábado das 08h às 12h e as horas restantes da semana divididas igualmente nos dias úteis. Use o botão na coluna "Jornada do sábado" para um setor ou este para todos os setores abertos no sábado. Quem está em 40h não muda.</span>
+  <button class="btn small" data-meiotodos>Meio sábado (08h–12h) em todos os setores com sábado</button></div>
+  <div class="scroll"><table style="min-width:760px"><thead><tr><th>Nome</th><th class="c">Origem</th><th class="c">Colaboradores</th><th class="c">Sábado</th><th class="c">Jornada do sábado</th><th class="c">Ações</th></tr></thead><tbody>${linhas}</tbody></table></div>
   ${rem}
   <p class="note">Para renomear, edite o nome e saia do campo. Um setor só pode ser removido quando não tiver colaboradores. Setores padrão removidos podem ser restaurados.</p>`;
 }
@@ -1130,7 +1133,7 @@ function viewGeral(){
   const topo=`<div class="bulk" role="group" aria-label="Sábado em massa"><span class="lbl">Sábado ${st.setor?'do setor filtrado':'em todos os setores'}</span>
   <button class="btn ghost small" data-sabtodos="1">Abrir sábado</button><button class="btn ghost small" data-sabtodos="0">Fechar sábado</button>
   <button class="btn ghost small" data-detalhe>${st.detalhe?'Ver resumo por setor':'Ver colaboradores'}</button>
-  ${ROLE==='admin'?'<button class="btn ghost small" data-meiotodos title="Sábado das 08h às 12h; as horas restantes são divididas igualmente nos dias úteis da semana">Meio sábado (08h–12h) em todas as equipes com sábado</button>':''}</div>
+  ${ROLE!=='user'?`<button class="btn ghost small" data-meiotodos title="Sábado das 08h às 12h; as horas restantes são divididas igualmente nos dias úteis da semana">Meio sábado (08h–12h) ${ROLE==='admin'?'em todas as equipes com sábado':'nos meus setores com sábado'}</button>`:''}</div>
   ${exportHTML()}`;
   if(st.detalhe){
     const blocos=lista.map(s=>{
@@ -1878,11 +1881,23 @@ $('fgBtns').addEventListener('click',async e=>{
   catch(err){toast(err.status===403||err.status===401?'Sua conta não tem permissão para registrar pedidos na planilha. Fale com o administrador.':'Não foi possível enviar. '+err.message); b.disabled=false}
 });
 
+// Meio sábado em massa: colaboradores em sábado integral, nos setores abertos no sábado que o perfil pode editar.
+function meioElegiveis(sid){
+  return colabs.filter(c=>{const sx=SMAP[c.setor]; const ef=EF.find(x=>x.id===c.id);
+    return (!sid||c.setor===sid)&&sx&&sx.sab&&podeEditarSetor(c.setor)&&ef&&podeSab(ef)&&(c.sabado||'int')==='int'});
+}
+function jornadaSabCel(s){
+  if(!s.sab) return '<span class="sm">Setor não abre no sábado</span>';
+  const L=colabs.filter(c=>c.setor===s.id), m=L.filter(c=>c.sabado==='meio').length, q=L.filter(c=>c.sabado==='40').length, n=meioElegiveis(s.id).length;
+  return `<span class="sm">${m} meio sábado${n?` · ${n} integral`:''}${q?` · ${q} em 40h`:''}</span><br><button class="btn ghost small" data-meioset="${s.id}"${n?'':' disabled'}>Meio sábado (08h–12h)</button>`;
+}
 $('painel').addEventListener('click',async e=>{
-  const b=e.target.closest('button[data-meiotodos]'); if(!b||ROLE!=='admin'||RO) return;
-  const alvo=colabs.filter(c=>{const sx=SMAP[c.setor]; const ef=EF.find(x=>x.id===c.id); return sx&&sx.sab&&ef&&podeSab(ef)&&(c.sabado||'int')==='int'});
-  if(!alvo.length){toast('Todos das equipes com sábado já estão em meio sábado ou 40h.');return}
-  if(!confirm(`Passar ${alvo.length} ${alvo.length===1?'colaborador':'colaboradores'} de sábado integral para meio sábado (08h às 12h)? As horas restantes da semana são divididas igualmente nos dias úteis. Quem está em 40h não muda.`)) return;
+  const b=e.target.closest('button[data-meiotodos],button[data-meioset]'); if(!b||RO) return;
+  const sid=b.dataset.meioset||'';
+  if(sid&&!podeEditarSetor(sid)){toast('Você não pode editar este setor.');return}
+  const alvo=meioElegiveis(sid);
+  if(!alvo.length){toast(sid?`${nomeSetor(sid)}: todos já estão em meio sábado ou 40h.`:'Todos dos setores com sábado já estão em meio sábado ou 40h.');return}
+  if(!confirm(`${sid?nomeSetor(sid)+': p':'P'}assar ${alvo.length} ${alvo.length===1?'colaborador':'colaboradores'} de sábado integral para meio sábado (08h às 12h)? As horas restantes da semana são divididas igualmente nos dias úteis. Quem está em 40h não muda.`)) return;
   b.disabled=true; let k=0;
   try{
     if(store.kind==='graph'){alvo.forEach(c=>{c.sabado='meio'}); k=alvo.length; render(); sujo('colabs'); registrar('Jornada em massa',`Meio sábado aplicado a ${k}: ${alvo.map(c=>c.nome).join(', ')}`)}
