@@ -148,6 +148,12 @@ td.sm{font-size:.78rem;color:var(--ink-2);line-height:1.3}
 .offt{color:var(--off-ink)}
 table.mes{min-width:0;border-collapse:separate;border-spacing:0}
 table.mes th.md,table.mes td.md{min-width:46px;font-size:.68rem;padding:4px 2px;line-height:1.25;border-left:1px solid var(--line)}
+/* Cabeçalho da escala mensal fixo: a tabela rola dentro da própria caixa */
+.mesbox{overflow:auto;max-height:70vh}
+table.mes thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:inset 0 -1px 0 var(--line)}
+table.mes thead th.fds{background:var(--surface-2)}
+table.mes thead th.fer{background:var(--bad-soft)}
+table.mes thead th.stick{left:0;z-index:3}
 table.mes td.md.off{background:var(--off);color:var(--off-ink);font-weight:600}
 table.mes .fds{background:var(--surface-2)}
 table.mes .fer{background:var(--bad-soft)!important;color:var(--bad);font-weight:700}
@@ -1365,7 +1371,7 @@ function viewMensal(){
   <label class="chk" style="margin:0"><input type="checkbox" id="mRod"${params.rodizio?' checked':''}> Rodízio semanal das folgas automáticas</label>
   <label class="lbl" style="width:auto" for="mVig">Início da escala</label><select id="mVig"${ROLE==='admin'?'':' disabled title="Só administradores alteram"'}><option value="15"${params.vigencia!=='14'?' selected':''}>Terça 15/12/2026</option><option value="14"${params.vigencia==='14'?' selected':''}>Segunda 14/12/2026 (início da semana)</option></select></div>
   ${exportHTML()}
-  ${L.length?`<div class="scroll"><table class="mes"><thead>${head}</thead><tbody>${body}</tbody></table></div>`:'<p class="empty">Nenhum colaborador lançado.</p>'}
+  ${L.length?`<div class="scroll mesbox"><table class="mes"><thead>${head}</thead><tbody>${body}</tbody></table></div>`:'<p class="empty">Nenhum colaborador lançado.</p>'}
   <p class="note">D = folga (descanso) · <b style="color:var(--bad)">F = feriado</b> (dia em vermelho) · sábado começa sempre às 08:00. Se o feriado cai no sábado, quem faz meio sábado não compensa as horas naquela semana. Toque em um dia de um colaborador para trocar o dia de folga naquela semana (domingo a sábado) ou fixar a folga. Também dá para trocar com um colega do mesmo setor e horário que folga naquele dia: os dois trocam as folgas e a cobertura do setor não muda. Sábado trabalhado é sempre das 08h às 12h; as horas restantes da semana são divididas igualmente nos dias úteis. Trocas manuais aparecem com contorno amarelo; dias com sugestão de folga aguardando aprovação aparecem hachurados em azul. Com o rodízio ligado, as folgas automáticas de cada equipe giram uma posição por semana: cada pessoa passa pelos dias de folga da equipe, e a cobertura diária continua a mesma. Folgas fixas e quem marcou "trabalha no sábado" não giram. ${fer.length?'Feriados no mês: '+fer.join(', ')+'. Feriados não são trabalhados.':''} Antes de ${vigTxt()} a escala nova não vale.</p>`;
 }
 function textoMes(lista){
@@ -1557,6 +1563,9 @@ $('painel').addEventListener('click',e=>{
   if(st.view==='mensal'){ if(x.dataset.exp==='xlsx') baixarMesXlsx(L); else abrirTexto(L,textoMes(L),'Escala de '+nomeMes()); return }
   if(x.dataset.exp==='xlsx') baixarXlsx(L); else abrirTexto(L);
 });
+// Altura da caixa da escala mensal: ocupa o espaço visível abaixo do cabeçalho do sistema, para o cabeçalho de dias ficar fixo ao rolar.
+function ajustarMesbox(){const mb=document.querySelector('.mesbox'); if(!mb) return; const h=document.querySelector('header.top').offsetHeight; mb.style.maxHeight=Math.max(320,window.innerHeight-h-24)+'px'}
+window.addEventListener('resize',ajustarMesbox);
 function render(){
   EF=resolver(colabs).filter(c=>podeVerSetor(c.setor));
   aplicarPerfilUI();
@@ -1575,7 +1584,7 @@ function render(){
   renderCards(); renderLista(); renderSetores(); syncForm();
   const legend=`<p class="note">Folga automática: distribui as folgas da equipe de forma equilibrada, com no mínimo 50% presente em cada dia de operação; no empate, escolhe o dia com menos folgas na clínica toda. Jornada de ${params.semanal||LIMITE}h: quem folga no sábado divide as horas de segunda a sexta; quem trabalha no sábado escolhe Integral (horas iguais nos 5 dias, sábado incluído) ou Meio sábado com compensação (sábado com ${params.sabado}h e a outra metade compensada nos 4 dias úteis). Jornada de 40h: 8h em todos os dias trabalhados, sem compensação. Barras: <span class="tag ok">até 8h</span><span class="tag">acima de 8h</span><span class="tag">sábado</span> em escala até 10h. Dias acima de 8h usam a compensação da CCT SINDEESS 2026/2027 (cláusula 8.1, limite de 10h por dia), vigente até 31/03/2027.</p>`;
   $('painel').innerHTML=st.view==='perfis'?viewPerfis():st.view==='solic'?viewSolic():st.view==='hist'?viewHist():st.view==='lista'?viewLista():st.view==='setores'?viewSetores():viewMensal();
-  aplicarRO();
+  aplicarRO(); ajustarMesbox();
 }
 
 
