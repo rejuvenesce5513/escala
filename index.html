@@ -197,6 +197,11 @@ tr.arrastando{opacity:.45}
 .leg-cols h4{margin:2px 0 6px;font-size:.86rem}
 .leg-cols ul{margin:0;padding-left:18px;font-size:.82rem;color:var(--ink-2);line-height:1.45}
 .leg-cols li{margin:3px 0}
+.ciente{border:2px solid var(--warn);background:var(--warn-soft);border-radius:10px;padding:14px 16px;margin:0 0 14px}
+.ciente p{margin:0 0 8px}
+.ciente-txt{font-weight:700;letter-spacing:.01em}
+.ciente.ok{border-width:1px}
+.ciente.ok .ciente-txt{font-size:.85rem}
 .tlista tr.sec td{background:var(--brand-soft);font-weight:700;font-size:.85rem}
 .sugest{list-style:none;margin:4px 0 0;padding:4px;border:1px solid var(--line);border-radius:8px;max-height:240px;overflow:auto;background:var(--surface)}
 .sugest button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:6px;cursor:pointer}
@@ -556,8 +561,8 @@ function cobertura(lista,extra){
 // ---------- armazenamento ----------
 const LS_C='escala5x2.colabs', LS_P='escala5x2.params', LS_S='escala5x2.setores', LS_H='escala5x2.hist', LS_V='escala5x2.versao', LS_VISTO='escala5x2.vistoEm';
 // ---------- versão, usuário, histórico ----------
-const APP_VER='2026-12-03.histlider';
-const NOVIDADES=['Liderança passa a ver a aba Histórico, com os registros dos setores que lidera.','Semanas de 21 a 26/12 e de 28/12 a 02/01 travadas: sem folga individual nem rodízio, todos trabalham nos dias abertos (8h por dia). O administrador pode travar outras semanas curtas (até 4 dias abertos) em Dias sem expediente.','Ordem dos setores: arraste os setores na aba Setores (ou a linha do setor na aba Mensal). A ordem vale em todo o sistema.','Aba Colaboradores: ordenar por setor (nomes de A a Z dentro de cada setor) ou só por nome.','Dias sem expediente: o administrador pode fechar a clínica para todos em um dia, na aba Mensal. Já estão fechados 24/12, 26/12, 31/12 e 02/01.','Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
+const APP_VER='2026-12-03.ciencia';
+const NOVIDADES=['Colaborador vê a escala do mês atual e dos 2 próximos. Para ver um mês futuro, confirma a ciência de que a escala final é divulgada no último dia útil anterior; a ciência fica no histórico.','Liderança passa a ver a aba Histórico, com os registros dos setores que lidera.','Semanas de 21 a 26/12 e de 28/12 a 02/01 travadas: sem folga individual nem rodízio, todos trabalham nos dias abertos (8h por dia). O administrador pode travar outras semanas curtas (até 4 dias abertos) em Dias sem expediente.','Ordem dos setores: arraste os setores na aba Setores (ou a linha do setor na aba Mensal). A ordem vale em todo o sistema.','Aba Colaboradores: ordenar por setor (nomes de A a Z dentro de cada setor) ou só por nome.','Dias sem expediente: o administrador pode fechar a clínica para todos em um dia, na aba Mensal. Já estão fechados 24/12, 26/12, 31/12 e 02/01.','Abas Geral, Por equipe e Individual removidas. A escala fica na aba Mensal; o cadastro de colaboradores, a importação e os parâmetros ficam na aba Colaboradores.','Todas as jornadas são de 40h. Na semana com sábado trabalhado, o sábado vai das 08h às 12h e os dias úteis das 08:30 às 18:30.','Gestor: ao tocar em um dia na aba Mensal, aparece "Trocar dia de folga nesta semana" (semana de domingo a sábado).','Troca entre colegas: só no mesmo setor e horário, dentro da semana, com aceite do colega e aprovação da liderança.'];
 let ultimoLocal=0;
 let ROLE='admin', SEED_TENT=false, PERFIL=null, PERFIS=null, PERFIS_ABA=false, LIDER_SET=new Set(), MEU_ID=null, SOL=null, PODE_EDITAR_PLANILHA=true;
 let USER=null, ME=null, RO=false, HIST=null, HIST_LOADING=false, NOMES={}, marcadorOk=false, carregado=false;
@@ -1412,7 +1417,47 @@ $('painel').addEventListener('click',async e=>{
   if(b.dataset.lact==='del'){if(!confirm(`Remover ${c.nome}?`))return;
     try{await removerColab(c.id);toast('Colaborador removido.');if(st.colab===c.id)st.colab=''}catch(err){toast('Não foi possível remover.')}}
 });
+// Colaborador (perfil Usuário) vê só o mês atual e os 2 seguintes. Administrador e liderança veem todos os meses.
+const MES_MIN='2026-12';
+const mesAtual=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const addMes=(ym,n)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+n,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+function limitesMes(){const a=mesAtual(); return ROLE==='user'?{min:a>MES_MIN?a:MES_MIN,max:addMes(a>MES_MIN?a:MES_MIN,2)}:{min:MES_MIN,max:''}}
+function ajustarMes(){const l=limitesMes(); if(st.mes<l.min) st.mes=l.min; if(l.max&&st.mes>l.max) st.mes=l.max}
+const nomeMesYM=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(Date.UTC(y,m-1,1)).toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})};
+// Último dia útil (segunda a sexta, sem feriado nem dia fechado) imediatamente anterior ao mês.
+function divulgacao(ym){const [y,m]=ym.split('-').map(Number); let t=Date.UTC(y,m-1,1)-864e5; while((new Date(t).getUTCDay()+6)%7>4||ehFeriado(t)) t-=864e5; return t}
+function textoCiencia(ym){return `ESTOU CIENTE QUE A ESCALA FINAL DO MÊS DE ${nomeMesYM(ym).replace(' de ',' DE ').toUpperCase()} SERÁ DIVULGADA OFICIALMENTE NO ÚLTIMO DIA ÚTIL IMEDIATAMENTE ANTERIOR (${dataBR(divulgacao(ym))}).`}
+const CIENTE_KEY=()=>'escala5x2.ciente.'+(emailsConta()[0]||'');
+function cienteDe(ym){
+  if((lsGet(CIENTE_KEY(),[])||[]).includes(ym)) return true;
+  const eu=norm(quemSou()), alvo=norm(nomeMesYM(ym));
+  return !!(HIST||[]).find(h=>h.acao==='Ciência da escala'&&norm(h.autor||'')===eu&&norm(h.detalhe).includes(alvo));
+}
+async function registrarCiencia(ym){
+  const me=colabs.find(c=>c.id===MEU_ID), det=`${me?me.nome:quemSou()} (${me?nomeSetor(me.setor):''}): ${textoCiencia(ym)}`;
+  if(store&&store.kind==='graph'){
+    const quem=quemSou(), row=[fmtData(Date.now()),quem,'Ciência da escala',det];
+    let n=0; try{const u=await g('GET',`${wbp()}/worksheets('Historico')/usedRange(valuesOnly=true)?$select=rowCount`); n=u.rowCount}
+    catch(e){ if(e.status!==404) throw e; await g('POST',`${wbp()}/worksheets/add`,{name:'Historico'}); await g('PATCH',rng('Historico','A1:D1'),{values:[['Data e hora','Quem','Ação','Detalhe']]}); n=1 }
+    await g('PATCH',rng('Historico',`A${n+1}:D${n+1}`),{values:[row]});
+    if(HIST) HIST.unshift({ts:Date.now(),autor:quem,acao:'Ciência da escala',detalhe:det});
+    try{const it=await gItem(); ITEM.mod=it.mod; ITEM.quem=it.quem}catch(_){}
+  } else await registrar('Ciência da escala',det);
+  const L=lsGet(CIENTE_KEY(),[])||[]; if(!L.includes(ym)){L.push(ym); lsSet(CIENTE_KEY(),L)}
+}
+$('painel').addEventListener('click',async e=>{const b=e.target.closest('button[data-ciente]'); if(!b) return;
+  b.disabled=true; b.textContent='Registrando…';
+  try{await registrarCiencia(b.dataset.ciente); toast('Ciência registrada.')}
+  catch(err){toast('Não foi possível registrar a ciência. Tente de novo.'); b.disabled=false; b.textContent='Estou ciente'; return}
+  render()});
 function viewMensal(){
+  if(ROLE==='user') ajustarMes();
+  const lim=limitesMes(), futuro=ROLE==='user'&&st.mes>mesAtual();
+  if(futuro&&!cienteDe(st.mes)&&HIST===null&&store&&store.kind==='graph'){carregarHist().then(()=>{if(st.view==='mensal')render()})}
+  const bloq=futuro&&!cienteDe(st.mes);
+  const tarja=!futuro?'':bloq
+    ?`<div class="ciente"><p><b>Escala preliminar de ${esc(nomeMesYM(st.mes))}.</b> Para ver, confirme a ciência abaixo. Ela fica registrada no histórico.</p><p class="ciente-txt">${esc(textoCiencia(st.mes))}</p><button class="btn" data-ciente="${st.mes}">Estou ciente</button></div>`
+    :`<div class="ciente ok"><p class="ciente-txt">${esc(textoCiencia(st.mes))}</p><p class="sm">Escala preliminar: pode mudar até a divulgação oficial. Ciência registrada.</p></div>`;
   if(ROLE==='user'&&!MEU_ID) return `<h2>Escala mensal</h2><p class="empty">Seu e-mail (${esc(emailsConta()[0]||'')}) não está vinculado a nenhum colaborador da escala. Peça à sua liderança para preencher o seu e-mail na aba Colaboradores.</p>`;
   const L=ordenar(st.setor?EF.filter(c=>c.setor===st.setor):EF);
   const {dias,cel}=montarMes(L);
@@ -1426,10 +1471,11 @@ function viewMensal(){
   });
   const fer=dias.filter(d=>d.fer&&d.t>=VIG).map(d=>`${d.dia} (${esc(d.fer)})`);
   return `<h2>Escala mensal · ${nomeMes()}</h2>
-  <div class="bulk" role="group" aria-label="Mês e rodízio"><label class="lbl" style="width:auto" for="mMes">Mês</label><input type="month" id="mMes" value="${st.mes}" min="2026-12">
+  <div class="bulk" role="group" aria-label="Mês e rodízio"><label class="lbl" style="width:auto" for="mMes">Mês</label><input type="month" id="mMes" value="${st.mes}" min="${lim.min}"${lim.max?` max="${lim.max}"`:''}>${ROLE==='user'?`<span class="sm">Você pode ver até ${esc(nomeMesYM(lim.max))}.</span>`:''}
   <label class="chk" style="margin:0"><input type="checkbox" id="mRod"${params.rodizio?' checked':''}> Rodízio semanal das folgas automáticas</label>
   <label class="lbl" style="width:auto" for="mVig">Início da escala</label><select id="mVig"${ROLE==='admin'?'':' disabled title="Só administradores alteram"'}><option value="15"${params.vigencia!=='14'?' selected':''}>Terça 15/12/2026</option><option value="14"${params.vigencia==='14'?' selected':''}>Segunda 14/12/2026 (início da semana)</option></select></div>
-  ${exportHTML()}
+  ${tarja}
+  ${bloq?'':exportHTML()}
   ${fechHTML()}
   <details class="params leg" style="margin:0 0 10px"><summary>Legenda e regras da escala</summary>
   <div class="leg-grid">
@@ -1456,7 +1502,7 @@ function viewMensal(){
       <li>Semana travada (só em semana curta, com até 4 dias abertos): ninguém tem folga individual nem rodízio; todos trabalham nos dias abertos e não há troca.</li>
       ${fer.length?`<li>Neste mês: ${fer.join(', ')}.</li>`:''}</ul></section>
   </div></details>
-  ${L.length?`<div class="scroll mesbox"><table class="mes"><thead>${head}</thead><tbody>${body}</tbody></table></div>`:'<p class="empty">Nenhum colaborador lançado.</p>'}
+  ${bloq?'':L.length?`<div class="scroll mesbox"><table class="mes"><thead>${head}</thead><tbody>${body}</tbody></table></div>`:'<p class="empty">Nenhum colaborador lançado.</p>'}
   `;
 }
 function textoMes(lista){
@@ -1506,7 +1552,7 @@ $('painel').addEventListener('change',async e=>{
     try{await salvarColab(d,raw.id);toast(t.classList.contains('iniSel')?'Entrada atualizada.':'Folga atualizada.')}catch(err){toast('Não foi possível salvar.');render()}
     return;
   }
-  if(t.id==='mMes'){if(t.value){st.mes=t.value;render()}return}
+  if(t.id==='mMes'){if(t.value){st.mes=t.value; const l=limitesMes(); if(st.mes<l.min||(l.max&&st.mes>l.max)){ajustarMes(); toast(`Você pode ver de ${nomeMesYM(l.min)} a ${nomeMesYM(l.max)}.`)} render()}return}
   if(t.id==='mVig'){if(ROLE!=='admin'){render();return} try{await salvarParams({vigencia:t.value==='14'?'14':'15'});toast('Escala começa em '+vigTxt()+'.')}catch(err){toast('Não foi possível salvar.')}return}
   if(t.id==='mRod'){try{await salvarParams({rodizio:t.checked});toast(t.checked?'Rodízio ligado.':'Rodízio desligado.')}catch(err){toast('Não foi possível salvar.')}return}
   if(t.classList.contains('tsSel')){
